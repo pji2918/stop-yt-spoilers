@@ -1,0 +1,37 @@
+{
+    "name": "wxt-react-starter",
+    "version": "0.0.0",
+    "private": true,
+    "description": "manifest.json description",
+    "type": "module",
+    "scripts": {
+        "dev": "wxt",
+        "dev:firefox": "wxt -b firefox",
+        "build": "wxt build",
+        "build:firefox": "wxt build -b firefox",
+        "zip": "wxt zip",
+        "zip:firefox": "wxt zip -b firefox",
+        "compile": "tsc --noEmit",
+        "postinstall": "wxt prepare",
+        "lint": "eslint",
+        "fmt": "prettier . --write"
+    },
+    "dependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    },
+    "devDependencies": {
+        "@eslint-react/eslint-plugin": "^5.30.9",
+        "@eslint/js": "^10.0.1",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@wxt-dev/module-react": "^1.2.2",
+        "eslint": "^10.17.0",
+        "globals": "^17.15.0",
+        "prettier": "^3.10.3",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.76.0",
+        "web-ext": "^10.10.0",
+        "wxt": "^0.21.5"
+    }
+}
