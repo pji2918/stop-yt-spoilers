@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "firefox": {
+      "type": "stdio",
+      "command": "pnpx",
+      "args": [
+        "@mozilla/firefox-mcp@latest"
+      ],
+      "env": {}
+    }
+  }
+}
