@@ -1,12 +1,12 @@
 {
-  "skills": {
-    "wxt-docs": {
-      "commit": "3c03be05454de141c661b195012fc03581b07104",
-      "computedHash": "b36de07aa24bf426455f56d3f51758dfd7b9f7da9c1d135073cac1cad0bd6b54",
-      "skillPath": "packages/wxt/skills/wxt-docs/SKILL.md",
-      "source": "wxt-dev/wxt",
-      "sourceType": "github"
-    }
-  },
-  "version": 2
+    "skills": {
+        "wxt-docs": {
+            "commit": "3c03be05454de141c661b195012fc03581b07104",
+            "computedHash": "b36de07aa24bf426455f56d3f51758dfd7b9f7da9c1d135073cac1cad0bd6b54",
+            "skillPath": "packages/wxt/skills/wxt-docs/SKILL.md",
+            "source": "wxt-dev/wxt",
+            "sourceType": "github"
+        }
+    },
+    "version": 2
 }
