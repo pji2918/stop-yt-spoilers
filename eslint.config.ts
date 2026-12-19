@@ -13,5 +13,5 @@ export default defineConfig([
     },
     tseslint.configs.recommended,
     eslintReact.configs["recommended-typescript"],
-    globalIgnores([".wxt/**"]),
+    globalIgnores([".wxt/**", ".output/**"]),
 ]);

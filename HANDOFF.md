@@ -2,13 +2,36 @@
 
 ## 현재 상태
 
-- 전체 디자인 확정 (2026-12-19, 사용자 확정). 설정 페이지, 표시 설정, 유튜브 피드 시안, 팝업을 포함한다.
-- 코드는 아직 건드리지 않았다. 다음 단계는 구현이다.
+- 디자인 확정. 코드 구현 중이며 아래 10단계 중 1~2단계 완료, 3단계는 코드 작성됨(버그 남음, 아래).
+- 검증(2026-12-19 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 23/23 통과.
+- 커밋하지 않았다(변경 파일은 스테이징돼 있다). 마지막 커밋 13676c4.
 - Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
+
+## 알려진 버그
+
+utils/match.ts `matchesKeyword`(사용자가 작성한 본문). 테스트가 잡지 못한다.
+
+- 화이트리스트가 있고 채널을 알면 키워드 검사 전에 반환한다 → 화이트리스트 밖 채널의 모든 영상이 가려지고, 기간 검사도 건너뛴다.
+- 기간 검사에서 기간 안이면 키워드 검사 없이 true를 반환한다 → 키워드와 무관한 최근 영상도 가려진다.
+- 해시태그 비교에서 keyword.text를 normalizeText하지 않는다.
+- `uploadAge`가 0이면 (`if (uploadAge)`) 해석 불가로 취급된다.
+- TODO(human) 주석이 아직 남아 있다.
+- 수정 방향: 키워드 미포함이면 먼저 false, 그다음 화이트리스트·기간은 false로만 걸러 내고 마지막에 true. 위 경우(키워드 미포함 + 화이트리스트/기간 설정)의 테스트를 utils/match.test.ts에 추가해야 한다.
 
 ## 다음 할 일
 
-- 확정된 디자인을 기준으로 코드 구현 (구현 순서·계획은 아직 정하지 않았다).
+- 3단계 버그 수정과 테스트 추가 (위 알려진 버그 참고).
+- 구현 계획 (단계마다 끝나면 멈추고 사용자 승인을 받는다):
+    1. 유튜브 DOM 조사 (완료)
+    2. 데이터 기반: zustand, vitest, utils/{types,storage,settings}.ts, storage 권한 (완료)
+    3. 매칭 로직 utils/match.ts + 테스트 (위 버그 남음). 판정 함수 핵심부는 사용자가 TODO(human)으로 작성한다(Learning 출력 스타일).
+    4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정, 전체/섬네일만 블러, visibility_off 아이콘, 마우스 올려서 보기, 전체 켜기/끄기, 시청 추천 채널 핸들 oEmbed 조회
+    5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖)
+    6. 차단 개수: 현재 탭은 content가 보관해 메시지로 응답, 누적은 background.ts가 단독 기록
+    7. 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
+    8. 팝업 4상태 (7단계 컴포넌트 재사용)
+    9. 동기화: background.ts가 local ↔ storage.sync 반영, 키워드 1개당 항목 1개(8KB 제한), 새 기기의 빈 설정이 원격을 덮어쓰지 않게, 용량 초과 시 local 유지
+    10. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css) 삭제 요청
 
 ## 기능 요구사항
 
@@ -158,13 +181,40 @@
 - 시안은 실제 유튜브와 유사한 라이트 모드(둥근 모서리)로 그린다. 직각·평면 규칙은 확장 프로그램 UI에만 적용한다.
 - 시안의 섬네일·채널·영상은 가상 데이터다.
 
+## 확정 결정 (사용자)
+
+- 적용 화면: 홈·검색·시청 추천·구독·채널 + 쇼츠
+- 업로드 기간 파싱: 한국어·영어 UI
+- 저장: Zustand persist + browser.storage.local (웹 localStorage는 content script에서 youtube.com 것이라 쓰지 않는다). 설정·통계 저장
+- 동기화: 키워드·표시 설정을 storage.sync에 항상 자동 반영, 마지막 변경 우선. 통계·전체 토글은 기기별. 동기화 UI 없음
+- 누적 개수: 영상 ID로 중복 제거, 초기화 없음
+- 매칭: 제목 부분 문자열, 대소문자·띄어쓰기 무시, 카드에 보이는 해시태그도 검사(설명란에만 있는 것은 제외)
+- 키워드 일치 + 업로드일·채널 확인 불가 → 가림
+- 시청 추천의 화이트리스트: 키워드가 일치하고 화이트리스트가 있는 영상만 `/oembed?url=...`로 @핸들 조회. 확인 전까지 가려 둔다. 공동 업로드는 대표 채널만 나온다
+- 테스트: Vitest (순수 로직)
+
+## 유튜브 DOM 조사 결과 (2026-12-19, 비로그인 Firefox)
+
+| 화면 | 카드 요소 | 채널 핸들 | 업로드 시점 |
+| --- | --- | --- | --- |
+| 검색 | ytd-video-renderer | 있음 | 있음 |
+| 검색 속 쇼츠 | ytm-shorts-lockup-view-model-v2 | 없음 | 있음 |
+| 시청 추천 | yt-lockup-view-model | 없음 (20/20, 채널명만) | 있음 |
+| 채널 동영상 탭 | ytd-rich-item-renderer > lockup | 없음 (페이지 URL에 있음) | 있음 |
+| 채널 쇼츠 탭 | ytd-rich-item-renderer > 쇼츠 lockup | 없음 (URL) | 없음 |
+| 채널 홈 | lockup, 쇼츠 lockup, ytd-channel-video-player-renderer | 일부만 | 일부 |
+
+- 영상 식별·카드 정보는 `a[href^="/watch"]`, `a[href^="/shorts/"]`, `a[href^="/@"]` 기준
+- 채널 탭 정렬 변경 시 30개 카드가 같은 DOM 노드에 링크만 바뀌었다
+- -v2 쇼츠 요소 안에 구버전 요소가 중첩되므로 바깥 것만 처리한다
+- 채널 핸들 우선순위: 카드 링크 → 채널 동영상/쇼츠 탭 URL → oEmbed
+- 한국어 표기: `17시간 전`, `스트리밍 시간: 8개월 전`, `예정일: 26. 12. 21. 20:00`, `21명 대기 중`. 영어: `10h ago`, `56 min ago`, `3w ago`, `2mo ago`, `Streamed 1d ago`
+- 확인하지 못한 것: 로그인한 홈·구독 화면, 영어 초·년 단위 표기, 라이브 시청자 수 표기 (4단계에서 사용자 확인 요청)
+
 ## 구현 시 참고
 
-- 현재 entrypoints는 popup, background, content만 있다. 설정 페이지는 WXT options entrypoint 추가가 필요하다.
-- 팝업(`entrypoints/popup/App.tsx`)은 아직 WXT 템플릿 상태다.
-- 설정 데이터는 키워드마다 객체 하나(키워드, 가릴 대상, 업로드 기간, 화이트리스트 핸들 목록)가 되는 구조가 필요하다. 가릴 대상 값 형태 `'all' | 'thumbnail'`은 제안이며 확정되지 않았다.
-- 미정 (구현 때 정한다):
-    - 차단된 영상 개수의 누적 중복 제거 기준 (영상 ID)
-    - 저장 방식
-    - 초기화 여부
-- WXT + React 프로젝트, 패키지 매니저 pnpm.
+- entrypoints: background.ts, content.ts(example.com 템플릿), popup/, options/(이미 있음, popup과 같은 템플릿)
+- zustand persist는 비동기이므로 읽기/쓰기 전에 hydration을 기다린다. rehydrate는 저장소에 쓰지 않는다(버전 마이그레이션 때 제외)
+- pnpm add는 샌드박스에서 저장소 잠금 파일 쓰기에 실패했다(사용자가 직접 실행해 설치함)
+- eslint.config.ts의 .output 제외는 사용자가 추가했다
+- AGENTS.md: 브라우저는 Firefox, 패키지 매니저 pnpm, WXT 자동 임포트

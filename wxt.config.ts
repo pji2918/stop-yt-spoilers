@@ -5,6 +5,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
     modules: ["@wxt-dev/module-react"],
     manifest: {
+        permissions: ["storage"],
         browser_specific_settings: {
             gecko: {
                 id: "son77391@gmail.com",
