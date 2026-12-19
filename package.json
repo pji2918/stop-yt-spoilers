@@ -15,7 +15,8 @@
         "compile": "tsc --noEmit",
         "postinstall": "wxt prepare",
         "lint": "eslint",
-        "fmt": "prettier . --write"
+        "fmt": "prettier . --write",
+        "fmt:check": "prettier . --check"
     },
     "dependencies": {
         "react": "^19.3.1",
