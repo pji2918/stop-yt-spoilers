@@ -1,30 +1,19 @@
-# HANDOFF (2026-12-19)
+# HANDOFF (2026-12-20)
 
 ## 현재 상태
 
-- 디자인 확정. 코드 구현 중이며 아래 10단계 중 1~2단계 완료, 3단계는 코드 작성됨(버그 남음, 아래).
-- 검증(2026-12-19 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 23/23 통과.
-- 커밋하지 않았다(변경 파일은 스테이징돼 있다). 마지막 커밋 13676c4.
+- 디자인 확정. 코드 구현 중이며 아래 10단계 중 1~3단계 완료.
+- 검증(2026-12-20 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 27/27 통과.
+- 3단계 버그 수정 변경분(utils/match.ts, utils/match.test.ts, HANDOFF.md)은 커밋하지 않았다(스테이징 안 됨). 마지막 커밋 317e671.
 - Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
-
-## 알려진 버그
-
-utils/match.ts `matchesKeyword`(사용자가 작성한 본문). 테스트가 잡지 못한다.
-
-- 화이트리스트가 있고 채널을 알면 키워드 검사 전에 반환한다 → 화이트리스트 밖 채널의 모든 영상이 가려지고, 기간 검사도 건너뛴다.
-- 기간 검사에서 기간 안이면 키워드 검사 없이 true를 반환한다 → 키워드와 무관한 최근 영상도 가려진다.
-- 해시태그 비교에서 keyword.text를 normalizeText하지 않는다.
-- `uploadAge`가 0이면 (`if (uploadAge)`) 해석 불가로 취급된다.
-- TODO(human) 주석이 아직 남아 있다.
-- 수정 방향: 키워드 미포함이면 먼저 false, 그다음 화이트리스트·기간은 false로만 걸러 내고 마지막에 true. 위 경우(키워드 미포함 + 화이트리스트/기간 설정)의 테스트를 utils/match.test.ts에 추가해야 한다.
 
 ## 다음 할 일
 
-- 3단계 버그 수정과 테스트 추가 (위 알려진 버그 참고).
+- 4단계 (content script) 시작. 사용자 승인 후 진행한다.
 - 구현 계획 (단계마다 끝나면 멈추고 사용자 승인을 받는다):
     1. 유튜브 DOM 조사 (완료)
     2. 데이터 기반: zustand, vitest, utils/{types,storage,settings}.ts, storage 권한 (완료)
-    3. 매칭 로직 utils/match.ts + 테스트 (위 버그 남음). 판정 함수 핵심부는 사용자가 TODO(human)으로 작성한다(Learning 출력 스타일).
+    3. 매칭 로직 utils/match.ts + 테스트 (완료). 판정 함수 핵심부는 사용자가 TODO(human)으로 작성한다(Learning 출력 스타일).
     4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정, 전체/섬네일만 블러, visibility_off 아이콘, 마우스 올려서 보기, 전체 켜기/끄기, 시청 추천 채널 핸들 oEmbed 조회
     5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖)
     6. 차단 개수: 현재 탭은 content가 보관해 메시지로 응답, 누적은 background.ts가 단독 기록

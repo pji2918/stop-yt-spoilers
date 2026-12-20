@@ -124,6 +124,16 @@ describe("matchesKeyword", () => {
                 false,
             );
         });
+
+        it("대소문자와 공백을 무시하고 해시태그에 키워드가 포함되면 가린다", () => {
+            const video = makeVideo({
+                title: "맛집 추천",
+                hashtags: ["#spoileralert"],
+            });
+            expect(
+                matchesKeyword(video, makeKeyword({ text: "Spoiler Alert" })),
+            ).toBe(true);
+        });
     });
 
     describe("화이트리스트 채널", () => {
@@ -149,6 +159,12 @@ describe("matchesKeyword", () => {
             const video = makeVideo({ title: "스포 영상", channel: null });
             const keyword = makeKeyword({ text: "스포", channels: ["@foo"] });
             expect(matchesKeyword(video, keyword)).toBe(true);
+        });
+
+        it("화이트리스트에 없는 채널이어도 제목에 키워드가 없으면 가리지 않는다", () => {
+            const video = makeVideo({ title: "맛집 추천", channel: "@other" });
+            const keyword = makeKeyword({ text: "스포", channels: ["@foo"] });
+            expect(matchesKeyword(video, keyword)).toBe(false);
         });
     });
 
@@ -190,6 +206,37 @@ describe("matchesKeyword", () => {
                 matchesKeyword(
                     video,
                     makeKeyword({ text: "스포", period: weekPeriod }),
+                ),
+            ).toBe(false);
+        });
+
+        it("제목에 키워드가 없으면 업로드 시점이 기간 안이어도 가리지 않는다", () => {
+            const video = makeVideo({
+                title: "맛집 추천",
+                uploadText: "3일 전",
+            });
+            expect(
+                matchesKeyword(
+                    video,
+                    makeKeyword({ text: "스포", period: weekPeriod }),
+                ),
+            ).toBe(false);
+        });
+
+        it("업로드 시점이 기간 밖이면 화이트리스트에 없는 채널이어도 가리지 않는다", () => {
+            const video = makeVideo({
+                title: "스포 영상",
+                channel: "@other",
+                uploadText: "10일 전",
+            });
+            expect(
+                matchesKeyword(
+                    video,
+                    makeKeyword({
+                        text: "스포",
+                        channels: ["@foo"],
+                        period: weekPeriod,
+                    }),
                 ),
             ).toBe(false);
         });

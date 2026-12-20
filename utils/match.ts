@@ -133,22 +133,30 @@ export function periodToMs(period: UploadPeriod): number {
  * @returns 영상을 가려야 하면 true, 아니면 false를 반환합니다.
  */
 export function matchesKeyword(video: VideoInfo, keyword: Keyword): boolean {
-    // TODO(human): 아래 규칙에 따라 판정 구현
-    // 제목 또는 해시태그에 키워드 포함 (normalizeText 비교)
-    // 화이트리스트 채널이면 제외 (대소문자 무시)
-    // 기간 설정 시 기간 밖이면 제외
-    // 채널 또는 업로드 시점을 확인할 수 없으면 가림
-
     const { channel, uploadText } = video;
     const { period } = keyword;
+
+    // 키워드가 영상 제목과 해시태그에 포함되어 있는지 검사
+    if (!(
+        normalizeText(video.title).includes(normalizeText(keyword.text)) ||
+        video.hashtags.some((value) =>
+            normalizeText(value).includes(normalizeText(keyword.text)),
+        )
+    )) {
+        return false;
+    }
 
     // 채널 화이트리스트 검사
     // 채널 화이트리스트가 키워드에 존재하고 영상에서 채널을 찾을 수 있으면,
     // 영상의 채널이 화이트리스트 목록에 존재하는지 검사
-    if (keyword.channels.length >= 1 && channel) {
-        return !keyword.channels.some(
+    if (
+        keyword.channels.length >= 1 &&
+        channel &&
+        keyword.channels.some(
             (value) => normalizeText(value) === normalizeText(channel),
-        );
+        )
+    ) {
+        return false;
     }
 
     // 업로드 기간 검사
@@ -156,18 +164,13 @@ export function matchesKeyword(video: VideoInfo, keyword: Keyword): boolean {
     // 업로드 날짜가 설정된 기간 내인지 검사
     if (uploadText && period) {
         const uploadAge = parseAge(uploadText);
-        if (uploadAge) {
+        if (uploadAge !== null) {
             return uploadAge <= periodToMs(period);
         }
     }
 
-    // 키워드가 영상 제목과 해시태그에 포함되어 있는지 검사
-    return (
-        normalizeText(video.title).includes(normalizeText(keyword.text)) ||
-        video.hashtags.some((value) =>
-            normalizeText(value).includes(keyword.text),
-        )
-    );
+    // 모든 조건에 충족하지 않으면 가림
+    return true;
 }
 
 /**
