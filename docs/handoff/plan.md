@@ -1,6 +1,6 @@
 # 구현 계획
 
-현재 진행 단계: 8단계(팝업). 7단계(7a~7c)는 완료됐고, 7c는 사용자 승인됨(2026-12-21)으로 7단계가 종료됐다.
+현재 진행 단계: 8단계(팝업, WIP). 코드 구현은 완료됐고 브라우저 검증 전이며 사용자 승인 전이다. 7단계(7a~7c)는 완료됐고, 7c는 사용자 승인됨(2026-12-21)으로 7단계가 종료됐다.
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다.
 
@@ -18,7 +18,11 @@
 ## 미완료 (7~11단계)
 
 7. (7a·7b·7c 완료·사용자 승인됨. 7단계 종료) 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
-8. 팝업 4상태 (7단계 컴포넌트 재사용)
+8. 팝업 4상태 (7단계 컴포넌트 재사용, WIP: 코드 구현 완료, 브라우저 검증 미실시, 사용자 승인 전. 퇴근 전 `wip:` 커밋 예정, 커밋 해시는 커밋 후 기입)
+    - 구현물: `utils/popupState.ts`(+`utils/popupState.test.ts`, 우선순위 유튜브 아님 > 키워드 0개 > 기본), `utils/useTabCount.ts`(활성 탭 content에 `stats/tab-count` 전송, 응답 실패는 null로 보아 유튜브 아님 처리, tabs 권한 추가 없음), `utils/useTotalCount.ts`(`readTotalCount` + `watchStorage(STATS_KEY)`), `entrypoints/popup/{index.html,style.css,App.tsx}` 교체(헤더 토글, 개수 영역 h-43 고정, 호버 토글 행, 설정 열기는 `openOptionsPage` 후 `window.close`).
+    - 결정: 상태 우선순위는 유튜브 아님이 키워드 0개보다 먼저다. 전체 토글은 유튜브 페이지이면서 키워드 0개인 상태(`noKeywords`)에서만 비활성이다. 개수는 팝업을 열 때 1회 조회하고 누적만 실시간 반영한다.
+    - 정적 검증(2026-12-21 16:26): compile·lint·test 58/58·build 통과. `fmt:check`는 `utils/useTabCount.ts` 1개 파일에서 실패했다. 사용자가 `pnpm exec prettier --write utils/useTabCount.ts`를 실행한 뒤 재검증해야 한다.
+    - 남은 일: 브라우저 확인(4상태 렌더링, 유튜브 탭 현재 탭|누적, 비유튜브 탭 문구, 키워드 0개 토글 비활성, 설정 열기, 설치 전부터 열린 유튜브 탭은 새로고침 전까지 "아님"으로 보임), 사용자 승인. 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제한다.
 9. 실험실 (YouTube Data API, 선택 기능): 설정 페이지 `실험실` 탭에 `YouTube Data API 사용` 토글(기본 끔)과 API 키 입력란. background.ts가 googleapis.com의 videos.list(part=snippet,liveStreamingDetails)를 최대 50개씩 배치 호출, channels.list(forHandle)로 화이트리스트 핸들을 채널 ID로 변환·캐시. 설명·태그는 키워드 검사에, 업로드·라이브 시각은 기간 판정에 카드 텍스트보다 우선. 응답 캐시는 storage.local(영상 ID별 7일, 최대 2000개, 구현 전 용량 재검토). 실패·한도 초과 시 기존 방식으로 되돌림. Figma 시안을 먼저 추가하고 확인받음. 구현 전 확인 사항은 [Data API 사전 확인](api-notes.md) 참고.
 10. 동기화: background.ts가 local ↔ storage.sync 반영, 키워드 1개당 항목 1개(8KB 제한), 새 기기의 빈 설정이 원격을 덮어쓰지 않게, 용량 초과 시 local 유지. API 키·켜기 상태는 sync 제외
 11. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css) 삭제 요청

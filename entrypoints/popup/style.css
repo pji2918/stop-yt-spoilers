@@ -1,1 +1,9 @@
-@import "tailwindcss";
+@import "../../assets/theme.css";
+
+html,
+body {
+    width: 360px;
+    height: 480px;
+    margin: 0;
+    overflow: hidden;
+}

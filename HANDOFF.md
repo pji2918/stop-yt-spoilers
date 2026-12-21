@@ -16,6 +16,12 @@
 - ChannelChip 확인 필요(사용자 결정 전이라 코드는 그대로 둠): (i) 수정 버튼에는 hover 효과가 없고 X 버튼에만 `hover:bg-line/30`이 있다. 의도인지 확인이 필요하다. (ii) 수정 버튼 className에서 `px-2`와 `pr-1`/`pr-3`이 충돌하므로, 실제 적용 값은 브라우저에서 확인이 필요하다. (iii) `onEdit`가 없을 때 X 버튼 className에 문자열 "undefined"가 붙는다(동작 영향 없음).
 - 7c단계(표시 설정·정보·실험실) 완료·사용자 승인됨(2026-12-21, 커밋 해시는 커밋 후 기입): `entrypoints/options/pages/DisplayPage.tsx`에 "마우스를 올려서 보기" 토글을 두고 `revealOnHover` 스토어에 연결했다. `AboutPage.tsx`는 이름·버전(`browser.runtime.getManifest().version`, manifest 런타임 값)·설명("키워드로 스포일러 영상을 가립니다.")·GitHub 링크(https://github.com/pji2918/stop-yt-spoilers, 새 탭)·라이선스 MIT·Google 무관 안내 행을 Figma 시안(4:85, 노드 38:371)대로 구현했다. `ExperimentalPage`는 제목·설명만 둔다(토글·API 키는 9단계, Figma 시안 확인 후).
     - 7c 후속(2026-12-21, 사용자 승인됨): `components/Toggle.tsx`의 노브를 `absolute` 배치에서 flexbox로 바꿨다. 버튼에 `flex items-center p-0.5`, `checked`에 따라 `justify-end`/`justify-start`를 주고 노브는 `size-4`만 둔다. 수정 전에는 안쪽 42×22px에서 노브 위치가 좌 2px/우 4px, 상 2px/하 4px로 비대칭이었다. 사용자 제안이다. 전환 애니메이션은 없으며, 넣게 되면 `translate` 방식으로 재검토한다. 브라우저 확인 항목은 [검증 현황](docs/handoff/verification.md) 7c 절 참고.
+- 8단계(팝업 4상태) 코드 구현 완료, **WIP(사용자 승인 전, 브라우저 검증 미실시)**. 퇴근 전 `wip:` 커밋 예정(커밋 해시는 커밋 후 기입).
+    - 구현물: `utils/popupState.ts`(+`utils/popupState.test.ts`, 상태 우선순위는 유튜브 아님 > 키워드 0개 > 기본), `utils/useTabCount.ts`(활성 탭 content에 `stats/tab-count`를 보내고, 응답이 없으면 null로 보아 "유튜브 페이지가 아닙니다."로 처리한다. tabs 권한은 추가하지 않았다), `utils/useTotalCount.ts`(`readTotalCount` + `watchStorage(STATS_KEY)`로 누적을 실시간 반영), `entrypoints/popup/{index.html,style.css,App.tsx}` 교체(헤더 토글, 개수 영역 h-43 고정, 호버 토글 행, 설정 열기 버튼은 `openOptionsPage` 호출 후 `window.close`).
+    - 결정: 상태 우선순위는 유튜브 아님이 키워드 0개보다 먼저다. 전체 토글은 유튜브 페이지이면서 키워드 0개인 상태(`noKeywords`)에서만 비활성이다. 개수는 팝업을 열 때 1회 조회하고, 이후 누적만 실시간으로 반영한다.
+    - 정적 검증(2026-12-21 16:26): compile·lint·test 58/58·build 통과. `fmt:check`는 `utils/useTabCount.ts` 1개 파일에서 실패했다. 사용자가 `pnpm exec prettier --write utils/useTabCount.ts`를 실행한 뒤 재검증해야 한다.
+    - 브라우저 확인 항목: 4상태 렌더링, 유튜브 탭의 현재 탭|누적 표시, 비유튜브 탭 문구, 키워드 0개일 때 전체 토글 비활성, 설정 열기, 설치 전부터 열려 있던 유튜브 탭은 새로고침 전까지 "아님"으로 보이는지 확인.
+    - 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제한다.
 - 실험실 탭 아이콘은 Figma에 없어 임시로 "실" 글자를 쓴다. 아이콘 결정은 미정.
 - 정적 검증(2026-12-21, 7c 구현 후, Toggle flexbox 수정 후 재검증): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했고 이후 재실행하지 않았다. 브라우저 검증은 미실시. 브라우저 확인 항목은 다음과 같다.
     - 키워드 추가와 중복 오류.
@@ -32,7 +38,7 @@
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계, 1~7단계 완료, 다음 작업 8단계
+- [구현 계획](docs/handoff/plan.md) — 1~11단계, 1~7단계 완료, 8단계 WIP(사용자 승인 대기)
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기
@@ -43,5 +49,5 @@
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 다음 작업은 8단계(팝업 4상태, 7단계 컴포넌트 재사용)다. 상세는 [구현 계획](docs/handoff/plan.md) 8단계 참고.
+- 8단계 승인 후 9단계(실험실)다. 8단계는 WIP이며 브라우저 확인과 사용자 승인이 남아 있다. 상세는 [구현 계획](docs/handoff/plan.md) 8단계 참고.
 - 7c 브라우저 확인(표시 설정 토글, 정보 페이지, Toggle 4상태 정렬)은 [검증 현황](docs/handoff/verification.md) 7c 절 참고. 7단계 이후 일괄 검증한다.
