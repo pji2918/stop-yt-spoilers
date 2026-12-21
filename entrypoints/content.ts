@@ -163,7 +163,7 @@ function processCard(card: Element): void {
 
 /**
  * 현재 키워드 설정으로 카드를 가릴지 판정합니다.
- * 시청 추천 카드는 채널을 DOM에서 알 수 없으므로, 화이트리스트가 있는 키워드에 일치하면 oEmbed로 채널을 확인합니다.
+ * 시청 추천 카드와 쇼츠 카드는 채널을 DOM에서 알 수 없는 경우가 있으므로, 채널을 못 찾았고 화이트리스트가 있는 키워드에 일치하면 oEmbed로 채널을 확인합니다.
  * 확인 전까지는 가려 둡니다.
  */
 function judgeCard(
@@ -173,7 +173,7 @@ function judgeCard(
     const { keywords } = useSettingsStore.getState();
     setHideAttr(card, getHideTarget(info, keywords));
 
-    if (kind !== "watch-next" || info.channel !== null) {
+    if (kind === "standard" || info.channel !== null) {
         return;
     }
 

@@ -3,20 +3,21 @@
 ## 현재 상태
 
 - 설명 검사·Data API 계획 보강 반영됨(2026-12-21). `utils/match.ts`에 `description` 필드와 설명 검사까지 구현함.
-- 4단계(content script, 일반 영상 카드) 구현 완료. 사용자 승인 대기. 아직 커밋 안 함. 다음은 5단계이고, 5단계부터 미구현.
-- 디자인 확정. 코드 구현 중.
-- 검증(2026-12-21 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 32/32 통과, pnpm build:firefox 통과. 실제 유튜브 DOM·CSS는 Firefox에서 부분 검증(아래 "4단계 검증 현황과 알려진 문제" 참고).
-- 설명 검사 변경까지 커밋했다.
+- 4단계(content script, 일반 영상 카드) 구현 완료, 사용자 승인 후 커밋함(6f7e92b "feat: add card hiding"). 설명 검사 변경은 커밋 53b6b6f.
+- 5단계(쇼츠 카드) 구현 완료. 아직 커밋 안 함. 정적 검증(compile/lint/test/build)만 통과. 실제 브라우저 검증은 7단계(설정 페이지) 구현 이후 일괄 예정.
+- 6단계(차단 개수)부터 미구현. 다음은 6단계다.
+- 디자인 확정.
+- 검증(2026-12-21, 5단계 구현 후 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 32/32 통과, pnpm build:firefox 통과. 실제 유튜브 DOM·CSS 검증은 7단계 이후 일괄 예정(아래 "4단계 검증 현황과 알려진 문제", "5단계 검증 현황" 참고).
 - Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
 
 ## 구현 계획
 
-각 단계가 끝나면 멈추고 사용자 승인을 받는다. 다음은 5단계다.
+각 단계가 끝나면 멈추고 사용자 승인을 받는다. 다음은 6단계다.
 
-- 1~4단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트(제목·해시태그·설명 검사, 설명은 `VideoInfo.description`으로 받음). 4단계 구현물: entrypoints/content.ts, assets/content.css, utils/extract.ts, utils/oembed.ts.
+- 1~5단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트(제목·해시태그·설명 검사, 설명은 `VideoInfo.description`으로 받음). 4단계 구현물: entrypoints/content.ts, assets/content.css, utils/extract.ts, utils/oembed.ts. 5단계 구현물: utils/extract.ts, entrypoints/content.ts (assets/content.css는 수정 안 함).
 
 4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정. 가림은 카드의 `data-syspoiler="all|thumbnail"` 속성 + CSS(중앙 visibility_off 아이콘 포함). 전체 끄기·마우스를 올려서 보기는 `<html>`의 `data-syspoiler-off`/`data-syspoiler-hover` 속성. 검색 카드(`ytd-video-renderer`)의 `.metadata-snippet-text`를 `VideoInfo.description`으로 전달. 시청 추천 채널 핸들은 content에서 ky로 `/oembed` 조회(영상 ID별 메모리 캐시, 확인 전까지 가림). 광고(`스폰서`)·믹스 재생목록 카드는 처리하지 않음(사용자 결정). 가림 카드 미리보기 차단: 마우스를 올려서 보기 꺼짐일 때 window capture `mouseenter`에서 stopImmediatePropagation. 켜짐일 때는 허용하고 JS `mouseover` 추적(`trackReveal`)으로 `data-syspoiler-revealed` 속성을 달아 해제 상태를 유지.
-5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖)
+5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖). 구현: `ytm-shorts-lockup-view-model-v2`를 `ExtractedCard.kind: "shorts"`(`SHORTS_CARD_TAG`)로 인식, 쇼츠 v2를 품은 `ytd-rich-item-renderer`는 `findCards`에서 제외(홈 쇼츠 선반·채널 쇼츠 탭 이중 처리 방지), 영상 ID는 `/shorts/ID`에서 읽음, 메타 선택자 `.shortsLockupViewModelHostMetadataSubhead` 추가. `readChannel`은 시청 추천만 페이지 URL 폴백에서 제외. oEmbed 조건을 `kind === "standard" || info.channel !== null`로 바꿔 쇼츠도 `fetchChannelHandle`(무수정 재사용)으로 핸들을 조회하고, 확인 전까지 가림.
 6. 차단 개수: 현재 탭은 content가 보관해 메시지로 응답, 누적은 background.ts가 단독 기록
 7. 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
 8. 팝업 4상태 (7단계 컴포넌트 재사용)
@@ -163,6 +164,7 @@
 | 채널 동영상 탭 | ytd-rich-item-renderer > lockup                        | 없음 (페이지 URL에 있음) | 있음        |
 | 채널 쇼츠 탭   | ytd-rich-item-renderer > 쇼츠 lockup                   | 없음 (URL)               | 없음        |
 | 채널 홈        | lockup, 쇼츠 lockup, ytd-channel-video-player-renderer | 일부만                   | 일부        |
+| 홈 쇼츠 선반   | ytd-rich-section-renderer > ytd-rich-shelf-renderer > ytd-rich-item-renderer > ytm-shorts-lockup-view-model-v2 | 없음 (링크는 `/shorts/ID`뿐) | 없음 (조회수만) |
 
 - 카드 설명 유무: 검색 카드 있음(`.metadata-snippet-text`, 100~150자에서 잘림, 해시태그는 링크 없이 텍스트 `#LCK`). 시청 추천·홈·구독(로그인, 사용자 콘솔 확인: 홈 62개, 구독 207개 중 0) 없음
 - 홈에 광고(`스폰서`)·믹스 재생목록 카드 존재
@@ -173,6 +175,7 @@
 - 채널 핸들 우선순위: 카드 링크 → 채널 동영상/쇼츠 탭 URL → oEmbed
 - 한국어 표기: `17시간 전`, `스트리밍 시간: 8개월 전`, `예정일: 26. 12. 21. 20:00`, `21명 대기 중`. 영어: `10h ago`, `56 min ago`, `3w ago`, `2mo ago`, `Streamed 1d ago`
 - 확인하지 못한 것: 영어 초·년 단위 표기, 라이브 시청자 수 표기 (4단계에서 사용자 확인 요청)
+- 쇼츠 추가 조사(2026-12-21, Firefox): 검색 쇼츠는 `grid-shelf-view-model` 안에 있음. 검색 쇼츠 메타는 "조회수 2만회 · 3일 전"으로 업로드 시점이 있지만, 홈·채널 쇼츠 탭은 "조회수 N회"만 있음. 쇼츠 제목은 섬네일 밖(OutsideMetadata)에 있어 `전체`/`섬네일만` 구분이 그대로 됨. 카드 안 링크는 `/shorts/ID`뿐(`/watch`, `/@` 없음).
 
 ## 구현 전 확인할 사실
 
@@ -201,6 +204,7 @@
 - 홈·시청 추천·채널 페이지의 선택자, oEmbed 경로, 카드 재사용(채널 정렬 변경), 광고·믹스 건너뛰기.
 - `visibility_off` 아이콘 경로를 Figma 23:317과 대조하지 않음(Material Icons 경로를 기억으로 옮김). 블러 강도는 썸네일 16px, 제목·설명 6px로 임의 지정함.
 - 영어 UI의 초·년 단위, 라이브 시청자 수 표기.
+- 위 미검증 항목과 아래 콘솔 스니펫 확인은 7단계(설정 페이지) 구현 이후 일괄 검증 예정.
 
 사용자 확인용 콘솔 스니펫(확장 디버그 콘솔, `pnpm dev:firefox` 후 about:debugging에서 실행. zustand persist 형식 기준으로 작성했으며 실행 확인은 안 함):
 
@@ -236,6 +240,23 @@ await browser.storage.local.set({
 - `"data-syspoiler-off"`, `"data-syspoiler-hover"` 리터럴이 `entrypoints/content.ts`의 `blockPreview`·`trackReveal`·`syncRootAttributes`와 `assets/content.css`에 흩어져 있음. 상수화 필요(7단계 전).
 - WXT는 `entrypoints/` 바로 아래의 CSS를 별도 엔트리포인트로 인식해 `content.ts`와 이름이 겹치면 빌드가 실패함. 그래서 CSS는 `assets/content.css`에 두고 `import "../assets/content.css"`로 불러옴(manifest의 `content_scripts[].css`에 자동 등록됨을 확인).
 - 4단계는 `wxt-docs` 스킬을 읽기 전에 구현해 CSS 위치 오류가 났음. WXT 코드를 쓰기 전에 `wxt-docs`를 먼저 읽을 것.
+
+## 5단계 검증 현황
+
+**확인된 것 (2026-12-21)**
+
+- pnpm compile, pnpm lint, pnpm test 32/32, pnpm build:firefox 통과. 정적 검증만 완료했고 실제 브라우저 동작은 아직 확인하지 않음.
+- Firefox DOM 조사로 쇼츠 선반·검색 쇼츠·채널 쇼츠 탭 선택자 확인(위 DOM 조사 결과 참고).
+- oEmbed: `/shorts/ID`와 `watch?v=<쇼츠ID>` 모두 200, `author_url`에 핸들 있음.
+
+**7단계 이후 일괄 검증 예정**
+
+- 쇼츠 카드의 가림 CSS와 중앙 아이콘 위치 실제 적용. `assets/content.css`는 수정하지 않았고, 기존 `h3`·`yt-thumbnail-view-model` 규칙이 쇼츠에도 적용될 것으로 추정만 함.
+- 쇼츠 카드의 `mouseenter` 미리보기 차단.
+- 구독 화면 쇼츠 선반(로그인 DOM 필요).
+- `/watch` 없이 `/shorts/` 링크만 있는 일반 카드가 있으면 쇼츠로 분류되는지.
+- 키워드 판정 end-to-end.
+- 홈·채널 쇼츠 탭은 업로드 시점이 없어 기간 설정 키워드가 "확인 불가 → 가림"으로 처리됨. 이 동작이 의도와 맞는지도 그때 확인.
 
 ## 구현 시 참고
 

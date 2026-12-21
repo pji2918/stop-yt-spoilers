@@ -10,13 +10,17 @@ export interface ExtractedCard {
      * 카드 종류입니다.
      * - "standard": 검색, 홈, 구독, 채널 탭 카드입니다. 채널 핸들을 페이지 URL로도 얻을 수 있습니다.
      * - "watch-next": 시청 추천 카드입니다. 채널 핸들이 카드에 없습니다.
+     * - "shorts": 쇼츠 카드입니다. 채널 핸들은 카드의 채널 링크나 현재 페이지 URL에서 얻을 수 있습니다.
      */
-    kind: "standard" | "watch-next";
+    kind: "standard" | "watch-next" | "shorts";
 }
+
+/** 쇼츠 카드 요소의 이름입니다. 구버전 쇼츠 요소가 안에 중첩되므로 바깥 v2 요소만 카드로 봅니다. */
+const SHORTS_CARD_TAG = "ytm-shorts-lockup-view-model-v2";
 
 /** 카드 요소를 찾는 선택자입니다. 시청 추천 선택자는 홈 카드 안에도 있으므로 findCards에서 거릅니다. */
 const CARD_SELECTOR =
-    "ytd-video-renderer, ytd-rich-item-renderer, yt-lockup-view-model";
+    "ytd-video-renderer, ytd-rich-item-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model-v2";
 
 /** 광고 카드가 들어 있는 요소 이름입니다. */
 const AD_SELECTOR = [
@@ -44,6 +48,7 @@ const UPLOAD_TEXT_SELECTORS = [
     ".yt-content-metadata-view-model__metadata-row",
     ".yt-lockup-metadata-view-model__metadata",
     "ytd-video-meta-block",
+    ".shortsLockupViewModelHostMetadataSubhead",
 ];
 
 /** 카드에 보이는 해시태그 텍스트를 찾는 정규식입니다. */
@@ -92,10 +97,25 @@ function isMix(el: Element): boolean {
     });
 }
 
-/** 카드의 영상 ID를 `a[href^="/watch"]`의 v 파라미터에서 읽습니다. */
+/**
+ * 카드의 영상 ID를 읽습니다. `a[href^="/watch"]`의 v 파라미터를 먼저 보고, 없으면 쇼츠 링크(`/shorts/ID`)의 경로에서 읽습니다.
+ * @returns 영상 ID입니다. 찾지 못하면 null을 반환합니다.
+ */
 function readVideoId(el: Element): string | null {
-    const href = el.querySelector('a[href^="/watch"]')?.getAttribute("href");
-    return new URL(href ?? "", YOUTUBE_ORIGIN).searchParams.get("v");
+    const watchLink = el.querySelector('a[href^="/watch"]');
+    const watchHref = watchLink?.getAttribute("href");
+    if (watchHref) {
+        return new URL(watchHref, YOUTUBE_ORIGIN).searchParams.get("v");
+    }
+
+    const shortsLink = el.querySelector('a[href^="/shorts/"]');
+    const shortsHref = shortsLink?.getAttribute("href");
+    if (!shortsHref) {
+        return null;
+    }
+
+    // 경로는 "/shorts/ID" 형태이므로 두 번째 조각이 ID입니다. 쿼리와 해시는 URL 파싱에서 빠집니다.
+    return new URL(shortsHref, YOUTUBE_ORIGIN).pathname.split("/")[2] || null;
 }
 
 /** 카드 제목을 선택자 순서대로 찾습니다. 없으면 null을 반환합니다. */
@@ -117,7 +137,7 @@ function readTitle(el: Element): string | null {
 
 /**
  * 카드의 채널 핸들을 찾습니다.
- * 카드 안의 채널 링크를 먼저 보고, 표준 카드는 채널 페이지 URL(예: /@handle/videos)을 확인합니다.
+ * 카드 안의 채널 링크를 먼저 보고, 시청 추천 카드를 제외한 카드는 채널 페이지 URL(예: /@handle/videos)을 확인합니다.
  * @returns "@handle" 형식의 핸들입니다. 알 수 없으면 null을 반환합니다.
  */
 function readChannel(el: Element, kind: ExtractedCard["kind"]): string | null {
@@ -126,7 +146,7 @@ function readChannel(el: Element, kind: ExtractedCard["kind"]): string | null {
         return handleFromPath(href);
     }
 
-    return kind === "standard" ? handleFromPath(location.pathname) : null;
+    return kind !== "watch-next" ? handleFromPath(location.pathname) : null;
 }
 
 /**
@@ -149,6 +169,7 @@ function readUploadText(el: Element): string | null {
 
 /**
  * 페이지에서 카드 요소를 찾습니다. 시청 추천이 홈 카드 안에 중첩된 경우에는 바깥 카드만 반환합니다.
+ * 쇼츠 카드를 감싼 rich-item 래퍼는 빼고, 안쪽 쇼츠 카드만 반환합니다.
  * @returns 카드 요소 목록입니다.
  */
 export function findCards(root: ParentNode): Element[] {
@@ -157,13 +178,17 @@ export function findCards(root: ParentNode): Element[] {
             !(
                 el.tagName.toLowerCase() === "yt-lockup-view-model" &&
                 el.closest("ytd-rich-item-renderer") !== null
+            ) &&
+            !(
+                el.tagName.toLowerCase() === "ytd-rich-item-renderer" &&
+                el.querySelector(SHORTS_CARD_TAG) !== null
             ),
     );
 }
 
 /**
  * 카드 요소에서 영상 정보를 읽습니다.
- * 광고, 믹스, 영상 ID를 찾을 수 없는 카드(쇼츠 포함)는 null을 반환합니다.
+ * 광고, 믹스, 영상 ID를 찾을 수 없는 카드는 null을 반환합니다. 쇼츠 카드는 kind가 "shorts"입니다.
  * @returns 읽은 카드 정보입니다. 처리하지 않을 카드이면 null을 반환합니다.
  */
 export function extractCard(el: Element): ExtractedCard | null {
@@ -177,10 +202,13 @@ export function extractCard(el: Element): ExtractedCard | null {
         return null;
     }
 
+    const tag = el.tagName.toLowerCase();
     const kind: ExtractedCard["kind"] =
-        el.tagName.toLowerCase() === "yt-lockup-view-model"
+        tag === "yt-lockup-view-model"
             ? "watch-next"
-            : "standard";
+            : tag === SHORTS_CARD_TAG
+              ? "shorts"
+              : "standard";
     const description = readText(el.querySelector(".metadata-snippet-text"));
     const hashtags =
         `${title} ${description ?? ""}`.match(HASHTAG_PATTERN) ?? [];
