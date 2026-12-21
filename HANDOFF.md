@@ -1,25 +1,27 @@
-# HANDOFF (2026-12-20)
+# HANDOFF (2026-12-21)
 
 ## 현재 상태
 
+- 설명 검사·Data API 계획 보강 반영됨(2026-12-21). `utils/match.ts`에 `description` 필드와 설명 검사까지 구현했고, 4단계(content script)부터는 미구현.
 - 디자인 확정. 코드 구현 중.
-- 검증(2026-12-20 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 27/27 통과.
-- 3단계까지 커밋했다. 마지막 코드 커밋 1ce19d5.
+- 검증(2026-12-21 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 32/32 통과.
+- 설명 검사 변경까지 커밋했다.
 - Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
 
 ## 구현 계획
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다. 다음은 4단계다.
 
-- 1~3단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트.
+- 1~3단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트(제목·해시태그·설명 검사, 설명은 `VideoInfo.description`으로 받음).
 
-4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정, 전체/섬네일만 블러, visibility_off 아이콘, 마우스 올려서 보기, 전체 켜기/끄기, 시청 추천 채널 핸들 oEmbed 조회
+4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정, 전체/섬네일만 블러, visibility_off 아이콘, 마우스 올려서 보기, 전체 켜기/끄기, 시청 추천 채널 핸들 oEmbed 조회. 검색 카드(`ytd-video-renderer`)의 `.metadata-snippet-text`를 읽어 `VideoInfo.description`으로 전달함(match.ts의 설명 검사는 구현·테스트 완료, content.ts 추출만 남음). 광고(`스폰서`)·믹스 재생목록 카드 처리 방침은 4단계에서 결정
 5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖)
 6. 차단 개수: 현재 탭은 content가 보관해 메시지로 응답, 누적은 background.ts가 단독 기록
 7. 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
 8. 팝업 4상태 (7단계 컴포넌트 재사용)
-9. 동기화: background.ts가 local ↔ storage.sync 반영, 키워드 1개당 항목 1개(8KB 제한), 새 기기의 빈 설정이 원격을 덮어쓰지 않게, 용량 초과 시 local 유지
-10. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css) 삭제 요청
+9. 실험실 (YouTube Data API, 선택 기능): 설정 페이지 `실험실` 탭에 `YouTube Data API 사용` 토글(기본 끔)과 API 키 입력란. background.ts가 googleapis.com의 videos.list(part=snippet,liveStreamingDetails)를 최대 50개씩 배치 호출, channels.list(forHandle)로 화이트리스트 핸들을 채널 ID로 변환·캐시. 설명·태그는 키워드 검사에, 업로드·라이브 시각은 기간 판정에 카드 텍스트보다 우선. 응답 캐시는 storage.local(영상 ID별 7일, 최대 2000개, 구현 전 용량 재검토). 실패·한도 초과 시 기존 방식으로 되돌림. Figma 시안을 먼저 추가하고 확인받음
+10. 동기화: background.ts가 local ↔ storage.sync 반영, 키워드 1개당 항목 1개(8KB 제한), 새 기기의 빈 설정이 원격을 덮어쓰지 않게, 용량 초과 시 local 유지. API 키·켜기 상태는 sync 제외
+11. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css) 삭제 요청
 
 ## 기능 요구사항
 
@@ -35,6 +37,7 @@
 - 업로드 기간: 숫자 + 단위(일/주/개월) "이내". 비우면 전체 기간.
 - 전체 켜기/끄기 (신규 기능, 팝업 헤더 토글). 기존 요구사항에는 없었다.
 - 차단된 영상 개수 표시 (팝업): 현재 탭 기준 개수 + 누적 개수 (누적은 영상 ID로 중복 제거, 초기화 없음).
+- 실험실 (신규 기능): Data API 사용 토글 + API 키 입력, 기본 끔, 기기별(sync 제외)
 
 ## 디자인
 
@@ -45,7 +48,7 @@
 - 빨간색은 에러에만 허용 (입력 오류 테두리와 오류 문구)
 - 삭제 확인 버튼은 검정 유지
 - 모서리는 직각
-- 서랍은 화면 왼쪽, 접기 가능. 탭: 차단 목록, 표시 설정, 정보
+- 서랍은 화면 왼쪽, 접기 가능. 탭: 차단 목록, 표시 설정, 실험실, 정보
 - UI 언어 한국어, 글꼴은 브라우저 기본 sans-serif (Figma에서는 Noto Sans KR로 대체)
 - UI 안내 문구는 존댓말("~니다")을 쓴다
 - 시안의 숫자·섬네일·채널·영상은 샘플 데이터다.
@@ -97,6 +100,13 @@
 - 입력창 테두리 2px 빨강 + 아래에 빨간 오류 문구.
 - "이미 추가한 키워드입니다." / "@로 시작하는 핸들을 입력해 주세요."
 
+#### 실험실
+
+- 제목 "실험실", 설명 "아직 실험 중인 기능입니다."
+- 토글 "YouTube Data API 사용"
+- API 키 입력란 (비밀번호형), 오류 한 줄 표시
+- Figma 시안 미작성 — 사용자 확인 후 구현
+
 #### 정보
 
 - 이름 Stop YT Spoilers / 버전 0.0.0 / 설명 "키워드로 유튜브 스포일러 영상을 가립니다." / GitHub "저장소 열기 ↗" / 라이선스 "MIT"
@@ -132,28 +142,45 @@
 - 업로드 기간 파싱: 한국어·영어 UI
 - 저장: Zustand persist + browser.storage.local (웹 localStorage는 content script에서 youtube.com 것이라 쓰지 않는다). 설정·통계 저장
 - 동기화: 키워드·표시 설정을 storage.sync에 항상 자동 반영, 마지막 변경 우선. 통계·전체 토글은 기기별. 동기화 UI 없음
-- 매칭: 제목 부분 문자열, 대소문자·띄어쓰기 무시, 카드에 보이는 해시태그도 검사(설명란에만 있는 것은 제외)
+- 매칭: 제목 부분 문자열, 대소문자·띄어쓰기 무시, 카드에 보이는 해시태그와 설명도 검사(설명란 전체는 제외. 단 Data API 사용 시 설명 전체 검사). 설명은 키워드별 옵션 없이 항상 검사
+- Data API 호출 위치: background
+- Data API 응답 전에는 카드를 그대로 표시하고, 응답 후 일치하면 가림 (잠깐 노출되는 한계)
+- API 키·켜기 상태는 local 전용 (sync 제외)
+- Data API 실패 시 기존 방식으로 복귀하고, 실험실 탭에 오류 한 줄 표시
+- Data API 켜짐 시 화이트리스트는 채널 ID 비교 (oEmbed 미사용)
 - 키워드 일치 + 업로드일·채널 확인 불가 → 가림
 - 시청 추천의 화이트리스트: 키워드가 일치하고 화이트리스트가 있는 영상만 `/oembed?url=...`로 @핸들 조회. 확인 전까지 가려 둔다. 공동 업로드는 대표 채널만 나온다
 - 테스트: Vitest (순수 로직)
 
 ## 유튜브 DOM 조사 결과 (2026-12-19, 비로그인 Firefox)
 
-| 화면 | 카드 요소 | 채널 핸들 | 업로드 시점 |
-| --- | --- | --- | --- |
-| 검색 | ytd-video-renderer | 있음 | 있음 |
-| 검색 속 쇼츠 | ytm-shorts-lockup-view-model-v2 | 없음 | 있음 |
-| 시청 추천 | yt-lockup-view-model | 없음 (20/20, 채널명만) | 있음 |
-| 채널 동영상 탭 | ytd-rich-item-renderer > lockup | 없음 (페이지 URL에 있음) | 있음 |
-| 채널 쇼츠 탭 | ytd-rich-item-renderer > 쇼츠 lockup | 없음 (URL) | 없음 |
-| 채널 홈 | lockup, 쇼츠 lockup, ytd-channel-video-player-renderer | 일부만 | 일부 |
+| 화면           | 카드 요소                                              | 채널 핸들                | 업로드 시점 |
+| -------------- | ------------------------------------------------------ | ------------------------ | ----------- |
+| 검색           | ytd-video-renderer                                     | 있음                     | 있음        |
+| 검색 속 쇼츠   | ytm-shorts-lockup-view-model-v2                        | 없음                     | 있음        |
+| 시청 추천      | yt-lockup-view-model                                   | 없음 (20/20, 채널명만)   | 있음        |
+| 채널 동영상 탭 | ytd-rich-item-renderer > lockup                        | 없음 (페이지 URL에 있음) | 있음        |
+| 채널 쇼츠 탭   | ytd-rich-item-renderer > 쇼츠 lockup                   | 없음 (URL)               | 없음        |
+| 채널 홈        | lockup, 쇼츠 lockup, ytd-channel-video-player-renderer | 일부만                   | 일부        |
 
+- 카드 설명 유무: 검색 카드 있음(`.metadata-snippet-text`, 100~150자에서 잘림, 해시태그는 링크 없이 텍스트 `#LCK`). 시청 추천·홈·구독(로그인, 사용자 콘솔 확인: 홈 62개, 구독 207개 중 0) 없음
+- 홈에 광고(`스폰서`)·믹스 재생목록 카드 존재
+- `ytd-rich-item-renderer` 안에 `yt-lockup-view-model` 중첩으로 같은 카드가 두 번 잡히므로 바깥만 처리
 - 영상 식별·카드 정보는 `a[href^="/watch"]`, `a[href^="/shorts/"]`, `a[href^="/@"]` 기준
 - 채널 탭 정렬 변경 시 30개 카드가 같은 DOM 노드에 링크만 바뀌었다
 - -v2 쇼츠 요소 안에 구버전 요소가 중첩되므로 바깥 것만 처리한다
 - 채널 핸들 우선순위: 카드 링크 → 채널 동영상/쇼츠 탭 URL → oEmbed
 - 한국어 표기: `17시간 전`, `스트리밍 시간: 8개월 전`, `예정일: 26. 12. 21. 20:00`, `21명 대기 중`. 영어: `10h ago`, `56 min ago`, `3w ago`, `2mo ago`, `Streamed 1d ago`
-- 확인하지 못한 것: 로그인한 홈·구독 화면, 영어 초·년 단위 표기, 라이브 시청자 수 표기 (4단계에서 사용자 확인 요청)
+- 확인하지 못한 것: 영어 초·년 단위 표기, 라이브 시청자 수 표기 (4단계에서 사용자 확인 요청)
+
+## 구현 전 확인할 사실
+
+- videos.list가 part 개수와 무관하게 호출당 1유닛인지
+- 일일 기본 한도 1만
+- 1회 최대 50개 ID
+- channels.list forHandle 지원·비용
+- storage.local 용량 (2000개 캐시)
+- 위 항목은 모두 문서로 확인하지 않음
 
 ## 구현 시 참고
 

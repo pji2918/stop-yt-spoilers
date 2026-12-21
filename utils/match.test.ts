@@ -17,6 +17,7 @@ function makeVideo(overrides: Partial<VideoInfo> = {}): VideoInfo {
     return {
         title: "일반 영상",
         hashtags: [],
+        description: null,
         channel: "@channel",
         uploadText: "1시간 전",
         ...overrides,
@@ -133,6 +134,69 @@ describe("matchesKeyword", () => {
             expect(
                 matchesKeyword(video, makeKeyword({ text: "Spoiler Alert" })),
             ).toBe(true);
+        });
+    });
+
+    describe("설명 매칭", () => {
+        it("설명에만 키워드가 포함되어도 가린다", () => {
+            const video = makeVideo({
+                title: "일반 영상",
+                description: "이 영상에는 스포 내용이 있습니다",
+            });
+            expect(matchesKeyword(video, makeKeyword({ text: "스포" }))).toBe(
+                true,
+            );
+        });
+
+        it("대소문자와 공백을 무시하고 설명에 키워드가 포함되면 가린다", () => {
+            const video = makeVideo({
+                title: "맛집 추천",
+                description: "SPOILER  Alert 포함",
+            });
+            expect(
+                matchesKeyword(video, makeKeyword({ text: "spoiler alert" })),
+            ).toBe(true);
+        });
+
+        it("설명이 없으면 제목과 해시태그 기준으로 동작한다", () => {
+            const titleMatch = makeVideo({
+                title: "스포 영상",
+                description: null,
+            });
+            const noMatch = makeVideo({
+                title: "맛집 추천",
+                hashtags: ["#food"],
+                description: null,
+            });
+            expect(matchesKeyword(titleMatch, makeKeyword({ text: "스포" }))).toBe(
+                true,
+            );
+            expect(matchesKeyword(noMatch, makeKeyword({ text: "스포" }))).toBe(
+                false,
+            );
+        });
+
+        it("설명에 키워드가 있어도 화이트리스트 채널이면 가리지 않는다", () => {
+            const video = makeVideo({
+                title: "맛집 추천",
+                channel: "@foo",
+                description: "스포 내용이 있습니다",
+            });
+            const keyword = makeKeyword({ text: "스포", channels: ["@foo"] });
+            expect(matchesKeyword(video, keyword)).toBe(false);
+        });
+
+        it("설명에 키워드가 있어도 업로드 시점이 기간 밖이면 가리지 않는다", () => {
+            const video = makeVideo({
+                title: "맛집 추천",
+                description: "스포 내용이 있습니다",
+                uploadText: "10 days ago",
+            });
+            const keyword = makeKeyword({
+                text: "스포",
+                period: { value: 1, unit: "week" },
+            });
+            expect(matchesKeyword(video, keyword)).toBe(false);
         });
     });
 

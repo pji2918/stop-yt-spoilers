@@ -6,6 +6,8 @@ export interface VideoInfo {
     title: string;
     /** 영상 해시태그 목록입니다. */
     hashtags: string[];
+    /** 카드에 보이는 영상 설명(요약)입니다. 없으면 null입니다. */
+    description: string | null;
     /** "@handle" 형식의 채널 핸들입니다. 알 수 없으면 null입니다. */
     channel: string | null;
     /** 카드의 원본 메타데이터 텍스트입니다 (예: "조회수 38만회 · 19시간 전"). 없으면 null입니다. */
@@ -128,20 +130,22 @@ export function periodToMs(period: UploadPeriod): number {
 
 /**
  * 키워드가 영상을 가려야 하는지 판정합니다.
- * 제목 또는 해시태그에 키워드가 포함되어야 하며(대소문자와 공백 무시), 화이트리스트 채널에 속한 영상은 제외합니다.
+ * 제목, 해시태그 또는 설명에 키워드가 포함되어야 하며(대소문자와 공백 무시), 화이트리스트 채널에 속한 영상은 제외합니다.
  * 기간이 설정된 경우 업로드 시점이 기간 밖이면 제외하고, 채널 또는 업로드 시점을 확인할 수 없으면 가립니다.
  * @returns 영상을 가려야 하면 true, 아니면 false를 반환합니다.
  */
 export function matchesKeyword(video: VideoInfo, keyword: Keyword): boolean {
-    const { channel, uploadText } = video;
+    const { channel, uploadText, description } = video;
     const { period } = keyword;
 
-    // 키워드가 영상 제목과 해시태그에 포함되어 있는지 검사
+    // 키워드가 영상 제목, 해시태그 또는 설명에 포함되어 있는지 검사
     if (!(
         normalizeText(video.title).includes(normalizeText(keyword.text)) ||
         video.hashtags.some((value) =>
             normalizeText(value).includes(normalizeText(keyword.text)),
-        )
+        ) ||
+        (description !== null &&
+            normalizeText(description).includes(normalizeText(keyword.text)))
     )) {
         return false;
     }
