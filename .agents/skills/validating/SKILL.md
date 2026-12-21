@@ -1,6 +1,8 @@
 ---
 name: validating
 description: 코드의 정상 작동을 확인하는 최소한의 가이드. 코드를 작성하고 난 뒤 읽는다.
+metadata:
+    internal: true
 ---
 
 # 검증 지침

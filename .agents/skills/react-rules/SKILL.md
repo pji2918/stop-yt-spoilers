@@ -1,6 +1,8 @@
 ---
 name: react-rules
 description: React 작업 규정. React 코드를 작성할 때 읽는다.
+metadata:
+    internal: true
 ---
 
 # React 작업 규정

@@ -1,6 +1,8 @@
 ---
 name: ts-rules
 description: TypeScript 작업 규정. TypeScript 코드를 작성할 때 읽는다.
+metadata:
+    internal: true
 ---
 
 해당 문서는 기본적인 TypeScript에 관한 규정이다.
