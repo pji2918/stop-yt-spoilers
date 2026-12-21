@@ -18,7 +18,7 @@
 ## 미완료 (7~11단계)
 
 7. (7a·7b·7c 완료·사용자 승인됨. 7단계 종료) 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
-8. 팝업 4상태 (7단계 컴포넌트 재사용, WIP: 코드 구현 완료, 브라우저 검증 미실시, 사용자 승인 전. 퇴근 전 `wip:` 커밋 예정, 커밋 해시는 커밋 후 기입)
+8. 팝업 4상태 (7단계 컴포넌트 재사용, WIP: 코드 구현 완료, 브라우저 검증 미실시, 사용자 승인 전. `wip:` 커밋 9209ab7로 저장됨)
     - 구현물: `utils/popupState.ts`(+`utils/popupState.test.ts`, 우선순위 유튜브 아님 > 키워드 0개 > 기본), `utils/useTabCount.ts`(활성 탭 content에 `stats/tab-count` 전송, 응답 실패는 null로 보아 유튜브 아님 처리, tabs 권한 추가 없음), `utils/useTotalCount.ts`(`readTotalCount` + `watchStorage(STATS_KEY)`), `entrypoints/popup/{index.html,style.css,App.tsx}` 교체(헤더 토글, 개수 영역 h-43 고정, 호버 토글 행, 설정 열기는 `openOptionsPage` 후 `window.close`).
     - 결정: 상태 우선순위는 유튜브 아님이 키워드 0개보다 먼저다. 전체 토글은 유튜브 페이지이면서 키워드 0개인 상태(`noKeywords`)에서만 비활성이다. 개수는 팝업을 열 때 1회 조회하고 누적만 실시간 반영한다.
     - 정적 검증(2026-12-21 16:26): compile·lint·test 58/58·build 통과. `fmt:check`는 `utils/useTabCount.ts` 1개 파일에서 실패했다. 사용자가 `pnpm exec prettier --write utils/useTabCount.ts`를 실행한 뒤 재검증해야 한다.
