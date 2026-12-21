@@ -168,9 +168,9 @@ describe("matchesKeyword", () => {
                 hashtags: ["#food"],
                 description: null,
             });
-            expect(matchesKeyword(titleMatch, makeKeyword({ text: "스포" }))).toBe(
-                true,
-            );
+            expect(
+                matchesKeyword(titleMatch, makeKeyword({ text: "스포" })),
+            ).toBe(true);
             expect(matchesKeyword(noMatch, makeKeyword({ text: "스포" }))).toBe(
                 false,
             );

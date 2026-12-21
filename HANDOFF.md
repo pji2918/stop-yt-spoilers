@@ -2,19 +2,20 @@
 
 ## 현재 상태
 
-- 설명 검사·Data API 계획 보강 반영됨(2026-12-21). `utils/match.ts`에 `description` 필드와 설명 검사까지 구현했고, 4단계(content script)부터는 미구현.
+- 설명 검사·Data API 계획 보강 반영됨(2026-12-21). `utils/match.ts`에 `description` 필드와 설명 검사까지 구현함.
+- 4단계(content script, 일반 영상 카드) 구현 완료. 사용자 승인 대기. 아직 커밋 안 함. 다음은 5단계이고, 5단계부터 미구현.
 - 디자인 확정. 코드 구현 중.
-- 검증(2026-12-21 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 32/32 통과.
+- 검증(2026-12-21 마지막 실행): pnpm compile 통과, pnpm lint 통과, pnpm test 32/32 통과, pnpm build:firefox 통과. 실제 유튜브 DOM·CSS는 Firefox에서 부분 검증(아래 "4단계 검증 현황과 알려진 문제" 참고).
 - 설명 검사 변경까지 커밋했다.
 - Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
 
 ## 구현 계획
 
-각 단계가 끝나면 멈추고 사용자 승인을 받는다. 다음은 4단계다.
+각 단계가 끝나면 멈추고 사용자 승인을 받는다. 다음은 5단계다.
 
-- 1~3단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트(제목·해시태그·설명 검사, 설명은 `VideoInfo.description`으로 받음).
+- 1~4단계 완료: 유튜브 DOM 조사, 데이터 기반(zustand, vitest, utils/{types,storage,settings}.ts, storage 권한), 매칭 utils/match.ts + 테스트(제목·해시태그·설명 검사, 설명은 `VideoInfo.description`으로 받음). 4단계 구현물: entrypoints/content.ts, assets/content.css, utils/extract.ts, utils/oembed.ts.
 
-4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정, 전체/섬네일만 블러, visibility_off 아이콘, 마우스 올려서 보기, 전체 켜기/끄기, 시청 추천 채널 핸들 oEmbed 조회. 검색 카드(`ytd-video-renderer`)의 `.metadata-snippet-text`를 읽어 `VideoInfo.description`으로 전달함(match.ts의 설명 검사는 구현·테스트 완료, content.ts 추출만 남음). 광고(`스폰서`)·믹스 재생목록 카드 처리 방침은 4단계에서 결정
+4. content script (일반 영상 카드): entrypoints/content.ts 대상 `*://*.youtube.com/*`, MutationObserver + 카드 재사용 시(href 변화) 재판정. 가림은 카드의 `data-syspoiler="all|thumbnail"` 속성 + CSS(중앙 visibility_off 아이콘 포함). 전체 끄기·마우스를 올려서 보기는 `<html>`의 `data-syspoiler-off`/`data-syspoiler-hover` 속성. 검색 카드(`ytd-video-renderer`)의 `.metadata-snippet-text`를 `VideoInfo.description`으로 전달. 시청 추천 채널 핸들은 content에서 ky로 `/oembed` 조회(영상 ID별 메모리 캐시, 확인 전까지 가림). 광고(`스폰서`)·믹스 재생목록 카드는 처리하지 않음(사용자 결정). 가림 카드 미리보기 차단: 마우스를 올려서 보기 꺼짐일 때 window capture `mouseenter`에서 stopImmediatePropagation. 켜짐일 때는 허용하고 JS `mouseover` 추적(`trackReveal`)으로 `data-syspoiler-revealed` 속성을 달아 해제 상태를 유지.
 5. 쇼츠 카드 (쇼츠 선반·검색 결과. /shorts/ 재생 화면은 범위 밖)
 6. 차단 개수: 현재 탭은 content가 보관해 메시지로 응답, 누적은 background.ts가 단독 기록
 7. 설정 페이지: 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리
@@ -181,6 +182,60 @@
 - channels.list forHandle 지원·비용
 - storage.local 용량 (2000개 캐시)
 - 위 항목은 모두 문서로 확인하지 않음
+
+## 4단계 검증 현황과 알려진 문제
+
+**알려진 버그 (미해결, 사용자가 나중에 처리하기로 함)**
+
+- 증상: 마우스를 올려서 보기를 켠 채 가림 카드 썸네일에 호버하면 설명란 블러가 잠깐 풀렸다가 다시 걸림.
+- 원인(Firefox에서 관찰): 호버 약 100ms 뒤 유튜브 미리보기가 시작되는데, 미리보기 요소는 카드 자손이 아니라 `ytd-app > div#video-preview > ytd-video-preview-loader > ...` 전역 컨테이너에 붙어 썸네일 위에 뜸. 포인터가 오버레이로 넘어가 카드가 `:hover`를 잃어 CSS가 블러를 다시 건다.
+    - 확장이 켜진 상태에서 블러가 되돌아가는 순간은 직접 캡처하지 못함(조사 페이지에 키워드가 없어 확장이 속성을 지움).
+- 시도한 수정: `trackReveal`(window capture `mouseover`)로 카드·`#video-preview` 위에 있는 동안 `data-syspoiler-revealed`를 유지하고, CSS 해제 조건을 `[data-syspoiler]:hover`에서 `[data-syspoiler][data-syspoiler-revealed]`로 변경. 이 수정 후 증상이 사라졌는지는 확인하지 못함.
+    - 가정: 컨테이너 id가 `#video-preview`, 오버레이가 뜰 때 `mouseover`가 발생함.
+- 알려진 한계: 설정이 바뀌면 호버 중이던 카드의 공개 상태가 풀려 다음 mouseover까지 블러가 다시 걸릴 수 있음. 포인터가 창 밖으로 나가면 마지막 카드가 공개 상태로 남을 수 있음.
+
+**검증하지 못한 것**
+
+- 키워드 판정 end-to-end: 설정 UI(7단계)가 없고 Firefox MCP로 임시 설치한 확장의 UUID가 제한돼 `storage.local`에 설정을 주입할 수 없었음. 아래 콘솔 스니펫으로 사용자 확인 필요.
+- 가림 카드의 미리보기 차단(`mouseenter` 차단)이 확장 코드로 실제 동작하는지. 임시 페이지 리스너로는 `mouseenter` 하나만 막아도 검색·홈에서 미리보기가 안 뜨는 것을 확인함. 시청 추천 카드(`yt-lockup-view-model`)는 확인 못 함.
+- 홈·시청 추천·채널 페이지의 선택자, oEmbed 경로, 카드 재사용(채널 정렬 변경), 광고·믹스 건너뛰기.
+- `visibility_off` 아이콘 경로를 Figma 23:317과 대조하지 않음(Material Icons 경로를 기억으로 옮김). 블러 강도는 썸네일 16px, 제목·설명 6px로 임의 지정함.
+- 영어 UI의 초·년 단위, 라이브 시청자 수 표기.
+
+사용자 확인용 콘솔 스니펫(확장 디버그 콘솔, `pnpm dev:firefox` 후 about:debugging에서 실행. zustand persist 형식 기준으로 작성했으며 실행 확인은 안 함):
+
+```js
+await browser.storage.local.set({
+    settings: JSON.stringify({
+        state: {
+            enabled: true,
+            revealOnHover: false,
+            keywords: [
+                {
+                    id: "t1",
+                    text: "LCK",
+                    target: "all",
+                    period: null,
+                    channels: [],
+                },
+            ],
+        },
+        version: 1,
+    }),
+});
+```
+
+**확인된 것**
+
+- 검색 결과 카드 선택자: 카드 `ytd-video-renderer`, 제목 `#video-title`, 메타 `#metadata-line`, 설명 `.metadata-snippet-text`, 썸네일 `ytd-thumbnail` > `a#thumbnail` > `yt-image` > `img`. 채널 링크 href는 퍼센트 인코딩(`/@%ED%95%91...`)이며 구현이 디코딩함.
+- CSS(수동으로 속성을 단 상태): 썸네일 블러, 중앙 아이콘 1개, `all`은 제목·설명도 블러, 채널명·조회수·업로드일·길이는 그대로. `a#thumbnail`까지 선택하면 아이콘이 중복 렌더링돼 `ytd-thumbnail`·`yt-thumbnail-view-model`만 씀.
+- 매 스캔에서 키워드가 없으면 카드의 `data-syspoiler`가 지워짐(스캔 파이프라인 작동 확인).
+
+**코드 메모**
+
+- `"data-syspoiler-off"`, `"data-syspoiler-hover"` 리터럴이 `entrypoints/content.ts`의 `blockPreview`·`trackReveal`·`syncRootAttributes`와 `assets/content.css`에 흩어져 있음. 상수화 필요(7단계 전).
+- WXT는 `entrypoints/` 바로 아래의 CSS를 별도 엔트리포인트로 인식해 `content.ts`와 이름이 겹치면 빌드가 실패함. 그래서 CSS는 `assets/content.css`에 두고 `import "../assets/content.css"`로 불러옴(manifest의 `content_scripts[].css`에 자동 등록됨을 확인).
+- 4단계는 `wxt-docs` 스킬을 읽기 전에 구현해 CSS 위치 오류가 났음. WXT 코드를 쓰기 전에 `wxt-docs`를 먼저 읽을 것.
 
 ## 구현 시 참고
 

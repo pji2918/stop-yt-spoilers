@@ -1,6 +1,214 @@
+import "../assets/content.css";
+import { extractCard, findCards } from "../utils/extract";
+import type { ExtractedCard } from "../utils/extract";
+import { getHideTarget, matchesKeyword } from "../utils/match";
+import { fetchChannelHandle } from "../utils/oembed";
+import { useSettingsStore } from "../utils/settings";
+import type { KeywordTarget } from "../utils/types";
+
+/** 가림 대상 카드에 붙는 속성입니다. 값은 KeywordTarget("all" 또는 "thumbnail")입니다. */
+const HIDE_ATTR = "data-syspoiler";
+
+/** 마우스 올려서 보기로 공개된 카드에 붙는 속성입니다. */
+const REVEAL_ATTR = "data-syspoiler-revealed";
+
+/** 카드별로 마지막에 판정한 영상 ID입니다. 카드 요소가 재사용되어 영상이 바뀌었는지 확인합니다. */
+const cardVideoIds = new WeakMap<Element, string>();
+
+/** 재판정이 이미 예약되어 있으면 true입니다. */
+let scanScheduled = false;
+
+/** 현재 마우스 올려서 보기로 공개된 카드입니다. 없으면 null입니다. */
+let revealedCard: Element | null = null;
+
 export default defineContentScript({
-    matches: ["https://example.com/*"],
+    matches: ["*://*.youtube.com/*"],
     main() {
-        console.log("Hello content.");
+        // 저장소 읽기가 끝나기 전에는 기본값으로 판정하므로 hydration을 기다립니다.
+        if (useSettingsStore.persist.hasHydrated()) {
+            start();
+        } else {
+            useSettingsStore.persist.onFinishHydration(start);
+        }
     },
 });
+
+/** hydration이 끝난 뒤 한 번 호출합니다. 설정 반영과 DOM 감시를 시작합니다. */
+function start(): void {
+    syncRootAttributes();
+
+    useSettingsStore.subscribe(() => {
+        syncRootAttributes();
+        setRevealedCard(null);
+        scheduleScan();
+    });
+
+    new MutationObserver(scheduleScan).observe(document.body, {
+        childList: true,
+        subtree: true,
+    });
+    window.addEventListener("mouseenter", blockPreview, { capture: true });
+    window.addEventListener("mouseover", trackReveal, { capture: true });
+    document.addEventListener("yt-navigate-finish", scheduleScan);
+
+    scheduleScan();
+}
+
+/**
+ * 가림 카드 안에서 발생한 mouseenter를 막아 영상 미리보기 재생을 막습니다.
+ * mouseenter는 버블링하지 않고 카드 안쪽 요소마다 따로 발생하므로, 페이지 리스너보다 먼저 받도록 capture 단계에서 처리합니다.
+ */
+function blockPreview(event: Event): void {
+    const root = document.documentElement;
+    if (
+        root.hasAttribute("data-syspoiler-off") ||
+        root.hasAttribute("data-syspoiler-hover")
+    ) {
+        return;
+    }
+
+    if (
+        event.target instanceof Element &&
+        event.target.closest(`[${HIDE_ATTR}]`) !== null
+    ) {
+        event.stopImmediatePropagation();
+    }
+}
+
+/**
+ * mouseover마다 공개 카드를 갱신합니다.
+ * 미리보기 오버레이는 카드 밖(#video-preview)에 붙어 포인터가 오버레이로 넘어가면 카드가 :hover를 잃으므로,
+ * 오버레이 위에서는 JS로 공개 상태를 유지합니다.
+ */
+function trackReveal(event: Event): void {
+    const root = document.documentElement;
+    if (
+        root.hasAttribute("data-syspoiler-off") ||
+        !root.hasAttribute("data-syspoiler-hover")
+    ) {
+        setRevealedCard(null);
+        return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Element)) {
+        return;
+    }
+
+    const card = target.closest(`[${HIDE_ATTR}]`);
+    if (card !== null) {
+        setRevealedCard(card);
+        return;
+    }
+
+    if (target.closest("#video-preview") !== null) {
+        return;
+    }
+
+    setRevealedCard(null);
+}
+
+/** 공개 카드를 바꿉니다. 이전 카드의 공개 속성을 지우고 새 카드에 설정합니다. 같은 카드면 아무것도 하지 않습니다. */
+function setRevealedCard(card: Element | null): void {
+    if (card === revealedCard) {
+        return;
+    }
+
+    revealedCard?.removeAttribute(REVEAL_ATTR);
+    card?.setAttribute(REVEAL_ATTR, "");
+    revealedCard = card;
+}
+
+/** 전역 on/off와 마우스 올려서 보기 설정을 <html> 속성에 반영합니다. */
+function syncRootAttributes(): void {
+    const { enabled, revealOnHover } = useSettingsStore.getState();
+    document.documentElement.toggleAttribute("data-syspoiler-off", !enabled);
+    document.documentElement.toggleAttribute(
+        "data-syspoiler-hover",
+        revealOnHover,
+    );
+}
+
+/** 여러 DOM 변경을 한 프레임에 묶어 전체 카드를 다시 판정합니다. */
+function scheduleScan(): void {
+    if (scanScheduled) {
+        return;
+    }
+
+    scanScheduled = true;
+    requestAnimationFrame(() => {
+        scanScheduled = false;
+        scanCards();
+    });
+}
+
+function scanCards(): void {
+    for (const card of findCards(document)) {
+        processCard(card);
+    }
+}
+
+/** 카드 정보를 읽어 판정합니다. 처리하지 않는 카드는 가림 속성을 제거합니다. */
+function processCard(card: Element): void {
+    const extracted = extractCard(card);
+    if (extracted === null) {
+        cardVideoIds.delete(card);
+        setHideAttr(card, null);
+        return;
+    }
+
+    cardVideoIds.set(card, extracted.videoId);
+    judgeCard(card, extracted);
+}
+
+/**
+ * 현재 키워드 설정으로 카드를 가릴지 판정합니다.
+ * 시청 추천 카드는 채널을 DOM에서 알 수 없으므로, 화이트리스트가 있는 키워드에 일치하면 oEmbed로 채널을 확인합니다.
+ * 확인 전까지는 가려 둡니다.
+ */
+function judgeCard(
+    card: Element,
+    { videoId, info, kind }: ExtractedCard,
+): void {
+    const { keywords } = useSettingsStore.getState();
+    setHideAttr(card, getHideTarget(info, keywords));
+
+    if (kind !== "watch-next" || info.channel !== null) {
+        return;
+    }
+
+    const needsChannel = keywords.some(
+        (keyword) =>
+            keyword.channels.length > 0 && matchesKeyword(info, keyword),
+    );
+    if (!needsChannel) {
+        return;
+    }
+
+    void fetchChannelHandle(videoId).then((handle) => {
+        // 조회하는 동안 카드의 영상이 바뀌었으면 결과를 무시합니다.
+        if (handle === null || cardVideoIds.get(card) !== videoId) {
+            return;
+        }
+
+        setHideAttr(
+            card,
+            getHideTarget(
+                { ...info, channel: handle },
+                useSettingsStore.getState().keywords,
+            ),
+        );
+    });
+}
+
+/** 가림 속성을 설정합니다. 대상이 null이면 속성을 제거합니다. 값이 같으면 다시 쓰지 않습니다. */
+function setHideAttr(card: Element, target: KeywordTarget | null): void {
+    if (target === null) {
+        card.removeAttribute(HIDE_ATTR);
+        return;
+    }
+
+    if (card.getAttribute(HIDE_ATTR) !== target) {
+        card.setAttribute(HIDE_ATTR, target);
+    }
+}
