@@ -2,7 +2,7 @@
 
 ## 현재 상태
 
-- 1~6단계, 7a, 7b는 완료됐다. 실제 브라우저 검증은 7단계 이후 일괄 예정.
+- 1~6단계, 7a~7c는 완료됐다. 7c를 사용자가 2026-12-21에 승인해 7단계 전체가 종료됐다. 실제 브라우저 검증은 7단계 이후 일괄 예정.
 - 6단계(차단 개수) 완료: 커밋 0097a02 "feat: add blocked video count". 현재 탭 개수는 content가 응답하고, 누적은 background.ts가 기록한다.
 - 4단계(content script, 일반 영상 카드) 완료: 커밋 6f7e92b "feat: add card hiding". 설명 검사 변경은 커밋 53b6b6f.
 - 5단계(쇼츠 카드) 완료. 커밋 3bf4911 "feat: add shorts blocking".
@@ -14,8 +14,10 @@
     - 채널 칩 수정 버튼 `px-2`, X 버튼 `px-2`.
     - `Drawer.tsx` 접힘 패딩 `px-[22px]`→`px-5.5`(값은 같다).
 - ChannelChip 확인 필요(사용자 결정 전이라 코드는 그대로 둠): (i) 수정 버튼에는 hover 효과가 없고 X 버튼에만 `hover:bg-line/30`이 있다. 의도인지 확인이 필요하다. (ii) 수정 버튼 className에서 `px-2`와 `pr-1`/`pr-3`이 충돌하므로, 실제 적용 값은 브라우저에서 확인이 필요하다. (iii) `onEdit`가 없을 때 X 버튼 className에 문자열 "undefined"가 붙는다(동작 영향 없음).
+- 7c단계(표시 설정·정보·실험실) 완료·사용자 승인됨(2026-12-21, 커밋 해시는 커밋 후 기입): `entrypoints/options/pages/DisplayPage.tsx`에 "마우스를 올려서 보기" 토글을 두고 `revealOnHover` 스토어에 연결했다. `AboutPage.tsx`는 이름·버전(`browser.runtime.getManifest().version`, manifest 런타임 값)·설명("키워드로 스포일러 영상을 가립니다.")·GitHub 링크(https://github.com/pji2918/stop-yt-spoilers, 새 탭)·라이선스 MIT·Google 무관 안내 행을 Figma 시안(4:85, 노드 38:371)대로 구현했다. `ExperimentalPage`는 제목·설명만 둔다(토글·API 키는 9단계, Figma 시안 확인 후).
+    - 7c 후속(2026-12-21, 사용자 승인됨): `components/Toggle.tsx`의 노브를 `absolute` 배치에서 flexbox로 바꿨다. 버튼에 `flex items-center p-0.5`, `checked`에 따라 `justify-end`/`justify-start`를 주고 노브는 `size-4`만 둔다. 수정 전에는 안쪽 42×22px에서 노브 위치가 좌 2px/우 4px, 상 2px/하 4px로 비대칭이었다. 사용자 제안이다. 전환 애니메이션은 없으며, 넣게 되면 `translate` 방식으로 재검토한다. 브라우저 확인 항목은 [검증 현황](docs/handoff/verification.md) 7c 절 참고.
 - 실험실 탭 아이콘은 Figma에 없어 임시로 "실" 글자를 쓴다. 아이콘 결정은 미정.
-- 정적 검증(2026-12-21, 디자인 조정·칩 수정 후): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했고 이후 재실행하지 않았다. 브라우저 검증은 미실시. 브라우저 확인 항목은 다음과 같다.
+- 정적 검증(2026-12-21, 7c 구현 후, Toggle flexbox 수정 후 재검증): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했고 이후 재실행하지 않았다. 브라우저 검증은 미실시. 브라우저 확인 항목은 다음과 같다.
     - 키워드 추가와 중복 오류.
     - 행 클릭 펼침·접힘(두 번 토글되지 않음), hover, 연속 클릭 시 텍스트 선택 없음.
     - 삭제 버튼이 펼침을 유발하지 않음.
@@ -30,7 +32,7 @@
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계, 다음 작업(7c단계)
+- [구현 계획](docs/handoff/plan.md) — 1~11단계, 1~7단계 완료, 다음 작업 8단계
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기
@@ -39,6 +41,7 @@
 
 ## 다음 단계
 
-7단계(설정 페이지)는 하위 단계로 나눠 진행하며, 7a·7b는 완료됐고 하위 단계마다 사용자 승인을 받는다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
+7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 7c: 표시 설정, 정보, 실험실(제목·설명만) 화면과 문서 갱신.
+- 다음 작업은 8단계(팝업 4상태, 7단계 컴포넌트 재사용)다. 상세는 [구현 계획](docs/handoff/plan.md) 8단계 참고.
+- 7c 브라우저 확인(표시 설정 토글, 정보 페이지, Toggle 4상태 정렬)은 [검증 현황](docs/handoff/verification.md) 7c 절 참고. 7단계 이후 일괄 검증한다.

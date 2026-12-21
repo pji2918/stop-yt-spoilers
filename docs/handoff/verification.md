@@ -90,3 +90,19 @@ await browser.storage.local.set({
 **알려진 어긋남**
 
 - 현재 탭 개수는 임시 가림(oEmbed 대기 중)을 포함하고, 누적은 확정된 가림만 포함한다. 그래서 두 값이 잠깐 어긋날 수 있다.
+
+## 7c 검증 현황
+
+**확인된 것 (2026-12-21, 7c 구현 후, 커밋 전)**
+
+- pnpm compile, lint, fmt:check, build 통과. pnpm test 54/54 통과. 정적 검증만 완료했고 실제 브라우저 동작은 아직 확인하지 않음.
+- Toggle을 absolute 배치에서 flexbox로 바꾼 후속 수정(사용자 제안) 뒤에도 위 정적 검증을 재통과했다.
+
+**승인됨, 브라우저 검증은 7단계 이후 일괄**
+
+- 표시 설정: "마우스를 올려서 보기" 토글 전환, 새로고침 후 값 유지.
+- 유튜브 탭: 토글을 바꾸면 `<html>`의 `data-syspoiler-hover`에 반영되어 마우스를 올려서 보기 동작이 바뀌는지, hover 해제가 맞게 되는지.
+- 정보: 버전 표기가 manifest 버전과 일치하는지, GitHub 링크(https://github.com/pji2918/stop-yt-spoilers)가 새 탭으로 열리는지.
+- 정보 레이아웃: 행 높이 56px, 하단 안내 행 가운데 정렬이 시안(4:85)과 맞는지.
+- GitHub 링크의 `text-inherit` 색이 제대로 렌더링되는지.
+- Toggle: 켜짐·꺼짐·비활성 4상태에서 노브 정렬이 좌우·상하 2px로 대칭인지(flexbox 수정 후).
