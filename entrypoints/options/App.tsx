@@ -1,40 +1,51 @@
-import wxtLogo from "/wxt.svg";
 import { useState } from "react";
+import { HashRouter, Navigate, Route, Routes } from "react-router";
 
-import reactLogo from "@/assets/react.svg";
+import { useSettingsHydrated } from "@/utils/useSettingsHydrated";
 
-import "./App.css";
+import { Drawer } from "./Drawer";
+import { AboutPage } from "./pages/AboutPage";
+import { BlocklistPage } from "./pages/BlocklistPage";
+import { DisplayPage } from "./pages/DisplayPage";
+import { ExperimentalPage } from "./pages/ExperimentalPage";
 
 function App() {
-    const [count, setCount] = useState(0);
+    const hydrated = useSettingsHydrated();
+    const [collapsed, setCollapsed] = useState(false);
+
+    if (!hydrated) {
+        return null;
+    }
 
     return (
-        <>
-            <div>
-                <a href="https://wxt.dev" target="_blank">
-                    <img src={wxtLogo} className="logo" alt="WXT logo" />
-                </a>
-                <a href="https://react.dev" target="_blank">
-                    <img
-                        src={reactLogo}
-                        className="logo react"
-                        alt="React logo"
-                    />
-                </a>
+        <HashRouter>
+            <div className="flex h-screen">
+                <Drawer
+                    collapsed={collapsed}
+                    onToggle={() => setCollapsed((value) => !value)}
+                />
+                <main className="flex-1 overflow-auto px-16 py-14">
+                    <div className="w-200 max-w-full">
+                        <Routes>
+                            <Route
+                                path="/blocklist"
+                                element={<BlocklistPage />}
+                            />
+                            <Route path="/display" element={<DisplayPage />} />
+                            <Route
+                                path="/experimental"
+                                element={<ExperimentalPage />}
+                            />
+                            <Route path="/about" element={<AboutPage />} />
+                            <Route
+                                path="*"
+                                element={<Navigate to="/blocklist" replace />}
+                            />
+                        </Routes>
+                    </div>
+                </main>
             </div>
-            <h1>WXT + React</h1>
-            <div className="card">
-                <button onClick={() => setCount((count) => count + 1)}>
-                    count is {count}
-                </button>
-                <p>
-                    Edit <code>src/App.tsx</code> and save to test HMR
-                </p>
-            </div>
-            <p className="read-the-docs">
-                Click on the WXT and React logos to learn more
-            </p>
-        </>
+        </HashRouter>
     );
 }
 
