@@ -20,5 +20,6 @@ metadata:
 
 ## 2단계: 정리
 
-- Prettier를 실행한다.
-    - Prettier: `pnpm fmt`
+1. `pnpm fmt:check`를 실행하여 서식이 맞지 않는 파일을 찾는다.
+2. `pnpm exec prettier <불일치 파일> --write`로 서식을 정리한다.
+    - 서식을 직접 맞추지 않는다. Prettier를 사용할 것.

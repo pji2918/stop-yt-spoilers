@@ -16,10 +16,7 @@ test("옵션 페이지의 아이콘에 mask-image가 적용됨", async ({
             elements.map((element) => {
                 const style = getComputedStyle(element);
                 return {
-                    maskImage: (style.maskImage || style.webkitMaskImage).slice(
-                        0,
-                        120,
-                    ),
+                    maskImage: style.maskImage.slice(0, 120),
                     width: style.width,
                     height: style.height,
                     backgroundColor: style.backgroundColor,

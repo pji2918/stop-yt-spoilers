@@ -39,6 +39,8 @@ export default defineContentScript({
     matches: ["*://*.youtube.com/*"],
     main() {
         // 팝업의 개수 요청은 hydration을 기다리지 않도록 즉시 등록합니다.
+        // Firefox는 리스너가 반환한 Promise를 응답으로 사용
+        // eslint-disable-next-line @typescript-eslint/no-misused-promises
         browser.runtime.onMessage.addListener((message: unknown) => {
             if (!isTabCountMessage(message)) {
                 return;

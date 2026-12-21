@@ -2,19 +2,35 @@
 
 ## 현재 상태
 
-- 1~6단계는 완료됐다. 실제 브라우저 검증은 7단계 이후 일괄 예정.
+- 1~6단계, 7a, 7b는 완료됐다. 실제 브라우저 검증은 7단계 이후 일괄 예정.
 - 6단계(차단 개수) 완료: 커밋 0097a02 "feat: add blocked video count". 현재 탭 개수는 content가 응답하고, 누적은 background.ts가 기록한다.
 - 4단계(content script, 일반 영상 카드) 완료: 커밋 6f7e92b "feat: add card hiding". 설명 검사 변경은 커밋 53b6b6f.
 - 5단계(쇼츠 카드) 완료. 커밋 3bf4911 "feat: add shorts blocking".
 - 7a단계(설정 페이지 기반) 완료: 토큰(`assets/theme.css`), 공용 컴포넌트(`components/`: Button, TextInput, Toggle, SegmentedControl, ChannelChip, Icon), 서랍(`entrypoints/options/Drawer.tsx`), HashRouter 라우팅, 빈 페이지 틀(차단 목록·표시 설정·실험실·정보). 옵션 페이지는 탭에서 열린다(`manifest.open_in_tab`). 사용자가 Firefox에서 아이콘 렌더링을 확인했다.
+- 7b단계(차단 목록 화면) 완료·사용자 승인됨(2026-12-21, 커밋 해시는 커밋 후 기입): 키워드 추가·목록·펼친 설정(가릴 대상·업로드 기간·채널 화이트리스트)·삭제 확인·빈 목록. `utils/validation.ts`(`validateKeywordText`, `validateChannelHandle`), `utils/summary.ts`(`summarizeKeyword`, `PERIOD_UNIT_LABELS`)와 테스트, `entrypoints/options/pages/{BlocklistPage,KeywordRow,KeywordSettings}.tsx`, `components/SegmentedControl.tsx`에 `disabled` prop 추가. 실제 브라우저 확인은 미실시.
+    - 7b 후속(2026-12-21, 사용자 승인됨, 커밋 해시는 커밋 후 기입): (a) 키워드 행 전체 클릭으로 펼침·접힘을 토글한다(삭제 확인 중에는 비활성). 행에 hover 효과 `hover:bg-line/30`을 주고, 연속 클릭 시 텍스트 선택을 막기 위해 `select-none`을 준다. 삭제 버튼은 `stopPropagation`으로 버블링을 막고, 화살표 버튼은 자체 onClick 없이 행으로 버블링된다. (b) 채널 화이트리스트 칩의 이름을 클릭하면 인라인으로 수정한다. `ChannelChip`의 `onEdit?` prop이 편집 버튼을 그리고, 편집 UI·상태는 `KeywordSettings`가 가진다. Enter 저장, Esc 취소, blur는 유효하며, 값이 바뀌었으면 저장하고 아니면 원래 값으로 되돌린다. 중복은 자기 자신을 제외하고 비교하며, 오류는 칩 목록 아래 한 줄로 표시한다. (c) 새 ESLint 룰에 맞춰 `FormEvent`를 `SubmitEvent`로 바꾸고, `e2e/options-icons.spec.ts`의 `webkitMaskImage` 폴백을 제거했다. `entrypoints/content.ts`의 `onMessage` 리스너에는 `no-misused-promises` disable 주석을 추가했다(`@wxt-dev/browser` 타입이 `void` 반환만 허용하지만, Firefox는 반환된 Promise를 응답으로 쓴다).
+- 사용자 디자인 직접 조정(2026-12-21): 사용자가 디자인이 거슬려 아래 값을 직접 고쳤다. Figma 시안과 다르며, 시안(Figma)은 갱신하지 않았다.
+    - 키워드 행 패딩 `px-5 py-4`→`p-5`(행 높이가 시안보다 8px 크다), 행에 `justify-center` 추가, 화살표 버튼에 `flex justify-center items-center` 적용.
+    - 채널 칩 수정 버튼 `px-2`, X 버튼 `px-2`.
+    - `Drawer.tsx` 접힘 패딩 `px-[22px]`→`px-5.5`(값은 같다).
+- ChannelChip 확인 필요(사용자 결정 전이라 코드는 그대로 둠): (i) 수정 버튼에는 hover 효과가 없고 X 버튼에만 `hover:bg-line/30`이 있다. 의도인지 확인이 필요하다. (ii) 수정 버튼 className에서 `px-2`와 `pr-1`/`pr-3`이 충돌하므로, 실제 적용 값은 브라우저에서 확인이 필요하다. (iii) `onEdit`가 없을 때 X 버튼 className에 문자열 "undefined"가 붙는다(동작 영향 없음).
 - 실험실 탭 아이콘은 Figma에 없어 임시로 "실" 글자를 쓴다. 아이콘 결정은 미정.
-- 정적 검증(2026-12-21, 7a 후): compile·lint 통과, fmt 변경 없음, test 38/38 통과. 아이콘 E2E(Chromium) 통과. 실제 유튜브 DOM·CSS 검증은 미실시.
+- 정적 검증(2026-12-21, 디자인 조정·칩 수정 후): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했고 이후 재실행하지 않았다. 브라우저 검증은 미실시. 브라우저 확인 항목은 다음과 같다.
+    - 키워드 추가와 중복 오류.
+    - 행 클릭 펼침·접힘(두 번 토글되지 않음), hover, 연속 클릭 시 텍스트 선택 없음.
+    - 삭제 버튼이 펼침을 유발하지 않음.
+    - 기간 숫자 입력·비우기(단위 비활성).
+    - 채널 추가·형식 오류·삭제.
+    - 채널 칩 수정(Enter/Esc/blur, 다른 칩으로 전환, Esc 후 다음 편집의 blur 정상 처리). Firefox와 Chromium은 요소 제거 시 blur 동작이 다르다.
+    - `SegmentedControl`의 `peer-disabled:peer-checked:` 중첩 변형 렌더링.
+    - 삭제 확인(취소·삭제)·빈 목록.
+    - 실제 유튜브 DOM·CSS 검증.
 - E2E는 Playwright로 실행한다. 확장 E2E는 Chromium 영구 컨텍스트로 `.output/chrome-mv3`를 로드한다(`e2e/fixtures.ts`, `e2e/options-icons.spec.ts`). Firefox 확장은 Playwright로 올릴 수 없어 확장 테스트에 쓰지 않는다. 이 환경에서는 Chromium 기동에 샌드박스 해제가 필요했다. 실행 예: `pnpm build` 후 `pnpm exec playwright test e2e/options-icons.spec.ts --project=chromium`. `playwright.config.ts`의 firefox 프로젝트 정리와 템플릿 `e2e/example.spec.ts` 삭제는 7단계 끝에 정리한다.
 - 디자인 확정. Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, Page 1 = 0:1)
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계, 다음 작업(7단계)
+- [구현 계획](docs/handoff/plan.md) — 1~11단계, 다음 작업(7c단계)
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기
@@ -23,7 +39,6 @@
 
 ## 다음 단계
 
-7단계(설정 페이지)는 하위 단계로 나눠 진행하며, 하위 단계마다 사용자 승인을 받는다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
+7단계(설정 페이지)는 하위 단계로 나눠 진행하며, 7a·7b는 완료됐고 하위 단계마다 사용자 승인을 받는다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 7b: 차단 목록 화면(키워드 행, 펼친 설정, 삭제 확인, 빈 목록) + `utils/validation.ts`, `utils/summary.ts`와 테스트.
 - 7c: 표시 설정, 정보, 실험실(제목·설명만) 화면과 문서 갱신.

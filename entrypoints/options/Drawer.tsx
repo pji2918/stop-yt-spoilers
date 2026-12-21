@@ -32,7 +32,7 @@ export function Drawer({ collapsed, onToggle }: DrawerProps) {
                 onClick={onToggle}
                 aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"}
                 aria-expanded={!collapsed}
-                className={`w-full flex items-center ${collapsed ? "px-[22px] py-5" : "gap-3 p-5"}`}
+                className={`w-full flex items-center ${collapsed ? "px-5.5 py-5" : "gap-3 p-5"}`}
             >
                 <Icon name="menu" />
                 {!collapsed && (

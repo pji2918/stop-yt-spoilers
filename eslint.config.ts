@@ -9,9 +9,17 @@ export default defineConfig([
         files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
         plugins: { js },
         extends: ["js/recommended"],
-        languageOptions: { globals: globals.browser },
+        languageOptions: {
+            globals: globals.browser,
+            parserOptions: {
+                projectService: true,
+            },
+        },
+        rules: {
+            "@typescript-eslint/no-deprecated": "error",
+        },
     },
-    tseslint.configs.recommended,
+    tseslint.configs.recommendedTypeChecked,
     eslintReact.configs["recommended-typescript"],
     globalIgnores([".wxt/**", ".output/**"]),
 ]);
