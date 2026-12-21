@@ -2,6 +2,8 @@ import "../assets/content.css";
 import { extractCard, findCards } from "../utils/extract";
 import type { ExtractedCard } from "../utils/extract";
 import { getHideTarget, matchesKeyword } from "../utils/match";
+import { isTabCountMessage } from "../utils/messages";
+import type { RecordStatsMessage } from "../utils/messages";
 import { fetchChannelHandle } from "../utils/oembed";
 import { useSettingsStore } from "../utils/settings";
 import type { KeywordTarget } from "../utils/types";
@@ -21,9 +23,38 @@ let scanScheduled = false;
 /** 현재 마우스 올려서 보기로 공개된 카드입니다. 없으면 null입니다. */
 let revealedCard: Element | null = null;
 
+/** 가림 영상을 묶어서 보내기까지 기다리는 시간(ms)입니다. */
+const REPORT_DELAY_MS = 500;
+
+/** 세션 중 background에 이미 보낸 영상 ID입니다. */
+const reportedIds = new Set<string>();
+
+/** background에 보내기를 기다리는 영상 ID입니다. */
+const pendingIds = new Set<string>();
+
+/** 묶어 보내기가 이미 예약돼 있으면 true입니다. */
+let reportScheduled = false;
+
 export default defineContentScript({
     matches: ["*://*.youtube.com/*"],
     main() {
+        // 팝업의 개수 요청은 hydration을 기다리지 않도록 즉시 등록합니다.
+        browser.runtime.onMessage.addListener((message: unknown) => {
+            if (!isTabCountMessage(message)) {
+                return;
+            }
+
+            return new Promise<number>((resolve) => {
+                if (useSettingsStore.persist.hasHydrated()) {
+                    resolve(countHiddenVideos());
+                } else {
+                    useSettingsStore.persist.onFinishHydration(() => {
+                        resolve(countHiddenVideos());
+                    });
+                }
+            });
+        });
+
         // 저장소 읽기가 끝나기 전에는 기본값으로 판정하므로 hydration을 기다립니다.
         if (useSettingsStore.persist.hasHydrated()) {
             start();
@@ -171,9 +202,13 @@ function judgeCard(
     { videoId, info, kind }: ExtractedCard,
 ): void {
     const { keywords } = useSettingsStore.getState();
-    setHideAttr(card, getHideTarget(info, keywords));
+    const target = getHideTarget(info, keywords);
+    setHideAttr(card, target);
 
     if (kind === "standard" || info.channel !== null) {
+        if (target !== null) {
+            reportHidden(videoId);
+        }
         return;
     }
 
@@ -182,6 +217,9 @@ function judgeCard(
             keyword.channels.length > 0 && matchesKeyword(info, keyword),
     );
     if (!needsChannel) {
+        if (target !== null) {
+            reportHidden(videoId);
+        }
         return;
     }
 
@@ -191,13 +229,14 @@ function judgeCard(
             return;
         }
 
-        setHideAttr(
-            card,
-            getHideTarget(
-                { ...info, channel: handle },
-                useSettingsStore.getState().keywords,
-            ),
+        const confirmedTarget = getHideTarget(
+            { ...info, channel: handle },
+            useSettingsStore.getState().keywords,
         );
+        setHideAttr(card, confirmedTarget);
+        if (confirmedTarget !== null) {
+            reportHidden(videoId);
+        }
     });
 }
 
@@ -210,5 +249,82 @@ function setHideAttr(card: Element, target: KeywordTarget | null): void {
 
     if (card.getAttribute(HIDE_ATTR) !== target) {
         card.setAttribute(HIDE_ATTR, target);
+    }
+}
+
+/**
+ * 현재 탭에서 가림 중인 영상 수를 셉니다. 같은 영상이 여러 카드에 있으면 한 번만 셉니다.
+ * 설정이 꺼져 있으면 0을 반환하고, oEmbed 대기 중인 임시 가림도 포함합니다.
+ * @returns 가림 중인 영상 수입니다.
+ */
+function countHiddenVideos(): number {
+    if (!useSettingsStore.getState().enabled) {
+        return 0;
+    }
+
+    const cards = Array.from(document.querySelectorAll(`[${HIDE_ATTR}]`));
+    const videoIds = new Set<string>();
+    for (const card of cards) {
+        const videoId = cardVideoIds.get(card);
+        if (videoId !== undefined) {
+            videoIds.add(videoId);
+        }
+    }
+
+    return videoIds.size;
+}
+
+/**
+ * 가림이 확정된 영상 ID를 보낼 목록에 넣습니다.
+ * 설정이 꺼져 있으면 아무것도 하지 않습니다. 이미 보냈거나 보내기를 기다리는 ID는 무시합니다.
+ */
+function reportHidden(videoId: string): void {
+    if (
+        !useSettingsStore.getState().enabled ||
+        reportedIds.has(videoId) ||
+        pendingIds.has(videoId)
+    ) {
+        return;
+    }
+
+    pendingIds.add(videoId);
+    scheduleReport();
+}
+
+/** 보낼 영상 ID를 REPORT_DELAY_MS 뒤에 한 번에 보내도록 예약합니다. 이미 예약돼 있으면 다시 예약하지 않습니다. */
+function scheduleReport(): void {
+    if (reportScheduled) {
+        return;
+    }
+
+    reportScheduled = true;
+    setTimeout(() => {
+        reportScheduled = false;
+        void sendReport();
+    }, REPORT_DELAY_MS);
+}
+
+/**
+ * 보류 중인 영상 ID를 background에 보냅니다. 전송 시점에 설정이 꺼졌으면 보내지 않고 비웁니다.
+ * 전송에 실패하면 오류를 삼키고, 보낸 것으로 기록하지 않습니다.
+ */
+async function sendReport(): Promise<void> {
+    const videoIds = [...pendingIds];
+    pendingIds.clear();
+
+    if (!useSettingsStore.getState().enabled) {
+        return;
+    }
+
+    try {
+        await browser.runtime.sendMessage({
+            type: "stats/record",
+            videoIds,
+        } satisfies RecordStatsMessage);
+        for (const videoId of videoIds) {
+            reportedIds.add(videoId);
+        }
+    } catch {
+        // 확장 컨텍스트가 무효화된 경우 등이므로 무시합니다
     }
 }

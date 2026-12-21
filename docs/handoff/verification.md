@@ -71,3 +71,22 @@ await browser.storage.local.set({
 - `/watch` 없이 `/shorts/` 링크만 있는 일반 카드가 있으면 쇼츠로 분류되는지.
 - 키워드 판정 end-to-end.
 - 홈·채널 쇼츠 탭은 업로드 시점이 없어 기간 설정 키워드가 "확인 불가 → 가림"으로 처리됨. 이 동작이 의도와 맞는지도 그때 확인.
+
+## 6단계 검증 현황
+
+**확인된 것 (2026-12-21, 6단계 구현 후, 커밋 전)**
+
+- pnpm compile, pnpm lint 통과. pnpm test 38/38 통과(mergeVideoIds 6개 테스트 포함). pnpm build:firefox 통과. 정적 검증만 완료했고 실제 브라우저 동작은 아직 확인하지 않음.
+
+**7단계 이후 일괄 검증 예정**
+
+- background `stats` 키에 영상 ID가 실제로 누적되는지. 확장 디버그 콘솔에서 `(await browser.storage.local.get("stats")).stats`로 확인.
+- `browser.tabs.sendMessage(tabId, { type: "stats/tab-count" })`로 현재 탭 개수가 응답되는지.
+- hydration 직후 첫 스캔 전에 개수를 물으면 0 또는 덜 반영된 값이 나올 수 있음(알려진 한계).
+- 전송 실패한 ID는 다시 확정되면 재전송됨. background가 중복 제거.
+- 시청 추천·쇼츠에서 oEmbed 확정 후에만 누적되는지.
+- 전역 끄기 상태에서 누적이 멈추고 개수가 0인지.
+
+**알려진 어긋남**
+
+- 현재 탭 개수는 임시 가림(oEmbed 대기 중)을 포함하고, 누적은 확정된 가림만 포함한다. 그래서 두 값이 잠깐 어긋날 수 있다.
