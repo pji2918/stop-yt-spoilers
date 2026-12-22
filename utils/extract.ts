@@ -18,6 +18,9 @@ export interface ExtractedCard {
 /** 쇼츠 카드 요소의 이름입니다. 구버전 쇼츠 요소가 안에 중첩되므로 바깥 v2 요소만 카드로 봅니다. */
 const SHORTS_CARD_TAG = "ytm-shorts-lockup-view-model-v2";
 
+/** 재생목록 묶음 썸네일 요소의 이름입니다. 재생목록 카드에만 있고 일반 영상 카드에는 없습니다. */
+const COLLECTION_THUMBNAIL_TAG = "yt-collection-thumbnail-view-model";
+
 /** 카드 요소를 찾는 선택자입니다. 시청 추천 선택자는 홈 카드 안에도 있으므로 findCards에서 거릅니다. */
 const CARD_SELECTOR =
     "ytd-video-renderer, ytd-rich-item-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model-v2";
@@ -42,14 +45,24 @@ const TITLE_SELECTORS = [
     "a[title]",
 ];
 
-/** 조회수와 업로드 시점이 있는 메타데이터 요소의 선택자입니다. 우선순위 순서대로 시도합니다. */
+/**
+ * 조회수와 업로드 시점이 있는 메타데이터 요소의 선택자입니다. 우선순위 순서대로 시도합니다.
+ * 새 lockup 카드는 채널명 줄과 조회수·시점 줄이 각각 나뉘어 있습니다. 감싸는 태그의 전체 텍스트는 줄 사이에 공백이 없어 채널명 끝 숫자와 "3일 전"이 붙으므로, 태그는 줄 단위 선택자 뒤에 둡니다.
+ */
 const UPLOAD_TEXT_SELECTORS = [
     "#metadata-line",
+    ".ytContentMetadataViewModelMetadataRow",
     ".yt-content-metadata-view-model__metadata-row",
+    "yt-content-metadata-view-model",
     ".yt-lockup-metadata-view-model__metadata",
     "ytd-video-meta-block",
     ".shortsLockupViewModelHostMetadataSubhead",
 ];
+
+/**
+ * 카드에 보이는 설명(요약) 요소의 선택자입니다. 기존 설명 조각과 새 영상 요약이 모두 대상이며, 한 카드에 여러 개일 수 있습니다.
+ */
+const DESCRIPTION_SELECTOR = ".metadata-snippet-text, #description-text";
 
 /** 카드에 보이는 해시태그 텍스트를 찾는 정규식입니다. */
 const HASHTAG_PATTERN = /#[\p{L}\p{N}_]+/gu;
@@ -87,13 +100,20 @@ function isAd(el: Element): boolean {
     );
 }
 
-/** 카드가 믹스 재생목록(RD로 시작하는 list 또는 playlist 링크)이면 true를 반환합니다. */
+/**
+ * 카드가 믹스 재생목록이면 true를 반환합니다. 믹스는 RD로 시작하는 list 링크를 가진 재생목록 묶음 카드입니다.
+ * 일반 영상 링크에도 list=RD가 붙으므로, RD 링크는 카드에 묶음 썸네일이 있을 때만 믹스로 봅니다. /playlist 링크는 그대로 재생목록으로 봅니다.
+ */
 function isMix(el: Element): boolean {
+    const isCollection = el.querySelector(COLLECTION_THUMBNAIL_TAG) !== null;
     return Array.from(el.querySelectorAll("a[href]")).some((link) => {
         const href = link.getAttribute("href") ?? "";
         const list =
             new URL(href, YOUTUBE_ORIGIN).searchParams.get("list") ?? "";
-        return list.startsWith("RD") || href.startsWith("/playlist");
+        return (
+            (list.startsWith("RD") && isCollection) ||
+            href.startsWith("/playlist")
+        );
     });
 }
 
@@ -147,6 +167,18 @@ function readChannel(el: Element, kind: ExtractedCard["kind"]): string | null {
     }
 
     return kind !== "watch-next" ? handleFromPath(location.pathname) : null;
+}
+
+/**
+ * 카드에 보이는 설명 요소의 텍스트를 모두 모아 공백으로 잇습니다.
+ * @returns 이어 붙인 설명입니다. 설명 요소가 없으면 null을 반환합니다.
+ */
+function readDescription(el: Element): string | null {
+    const texts = Array.from(el.querySelectorAll(DESCRIPTION_SELECTOR))
+        .map((node) => readText(node))
+        .filter((text): text is string => text !== null);
+
+    return texts.length > 0 ? texts.join(" ") : null;
 }
 
 /**
@@ -209,7 +241,7 @@ export function extractCard(el: Element): ExtractedCard | null {
             : tag === SHORTS_CARD_TAG
               ? "shorts"
               : "standard";
-    const description = readText(el.querySelector(".metadata-snippet-text"));
+    const description = readDescription(el);
     const hashtags =
         `${title} ${description ?? ""}`.match(HASHTAG_PATTERN) ?? [];
 

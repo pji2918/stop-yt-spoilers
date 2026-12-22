@@ -22,3 +22,22 @@
 - 한국어 표기: `17시간 전`, `스트리밍 시간: 8개월 전`, `예정일: 26. 12. 21. 20:00`, `21명 대기 중`. 영어: `10h ago`, `56 min ago`, `3w ago`, `2mo ago`, `Streamed 1d ago`
 - 확인하지 못한 것: 영어 초·년 단위 표기, 라이브 시청자 수 표기 (4단계에서 사용자 확인 요청)
 - 쇼츠 추가 조사(2026-12-21, Firefox): 검색 쇼츠는 `grid-shelf-view-model` 안에 있음. 검색 쇼츠 메타는 "조회수 2만회 · 3일 전"으로 업로드 시점이 있지만, 홈·채널 쇼츠 탭은 "조회수 N회"만 있음. 쇼츠 제목은 섬네일 밖(OutsideMetadata)에 있어 `전체`/`섬네일만` 구분이 그대로 됨. 카드 안 링크는 `/shorts/ID`뿐(`/watch`, `/@` 없음).
+
+## 2026-12-22 추가 조사
+
+8단계 일괄 브라우저 검증 중 확인한 DOM 사실(Firefox, 비로그인)임.
+
+- 메타데이터 줄 클래스 변경: 업로드 시점 줄의 클래스가 `yt-content-metadata-view-model__metadata-row`에서 `ytContentMetadataViewModelMetadataRow`로 바뀌었다. 태그 이름 `yt-content-metadata-view-model`은 그대로다. 코드는 줄 단위 선택자를 태그보다 먼저 보며, 옛 클래스도 함께 본다.
+- 태그 전체 텍스트를 쓰면 줄 사이에 공백이 없어 채널명과 업로드 시점이 붙는다(예: 채널명 "Formula 1"과 "3일 전"이 "13일 전"으로 읽힘). 그래서 태그는 줄 단위 선택자 뒤에 둔다.
+- 일반 영상 링크에도 `list=RD<ID>&start_radio=1`이 붙는다. 따라서 `list=RD`만으로는 믹스를 판정할 수 없다.
+- 재생목록 묶음 썸네일 `yt-collection-thumbnail-view-model`은 일반 재생목록 카드에서 확인함. 진짜 `list=RD` 믹스 카드의 DOM은 확인하지 못함. 코드는 RD 링크이면서 묶음 썸네일이 있을 때만 믹스로 보고, `/playlist` 링크는 재생목록으로 본다.
+- 검색 카드의 요약 영역 선택자: 새 영상 요약 `#description-text`, 펼침 영역 `#expandable-metadata`, 챕터 줄 `.metadata-snippet-text-navigation`. 기존 설명 조각은 `.metadata-snippet-text`다. 설명 읽기는 `.metadata-snippet-text, #description-text`를 모두 보고, 블러는 이 선택자들을 대상으로 한다.
+
+**F 조사 결과 (해시태그·설명 감지, 2026-12-22, Firefox, 검색어 `트릭컬`)**
+
+- 카드 35개(쇼츠 17개) 중 글자에 키워드가 없는 카드는 4개(일반 3, 쇼츠 1)다.
+- 4개 모두 카드 HTML과 페이지의 `ytInitialData` 카드 데이터에도 키워드가 없다.
+- 4개 모두 영상 페이지(`/watch?v=ID`) 응답의 `shortDescription`에 `#트릭컬`이 있다. 선택자 문제가 아니라 카드에 정보가 없는 것이다.
+- `<meta name="keywords">`는 4개 중 1개(쇼츠)에 키워드가 없어 설명을 대신하지 못한다.
+- 유튜브 탭 안에서 `/watch?v=ID`를 같은 출처 `fetch`로 읽기는 4/4 성공(상태 200)했다. 응답은 압축 해제 기준 영상당 약 1.3~1.8MB다. `credentials: "omit"`으로 부른 시도는 NetworkError로 실패했고, 원인은 확인하지 않았다.
+- 홈·추천 카드에 설명이 없는 것은 위 기존 조사와 같다.

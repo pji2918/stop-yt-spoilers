@@ -27,7 +27,7 @@ export function ChannelChip({
                     type="button"
                     aria-label={`${name} 수정`}
                     onClick={onEdit}
-                    className={`cursor-pointer px-2 py-1.5 ${onRemove ? "pr-1" : "pr-3"}`}
+                    className="cursor-pointer px-2 py-1.5 hover:bg-line/30"
                 >
                     {name}
                 </button>
@@ -39,11 +39,7 @@ export function ChannelChip({
                     type="button"
                     aria-label={`${name} 삭제`}
                     onClick={onRemove}
-                    className={`flex justify-center content-center text-center ${
-                        onEdit
-                            ? "cursor-pointer px-2 py-1.5 hover:bg-line/30"
-                            : undefined
-                    }`}
+                    className={`flex justify-center content-center text-center${onEdit ? " cursor-pointer px-2 py-1.5 hover:bg-line/30" : ""}`}
                 >
                     <Icon name="close" size={14} />
                 </button>

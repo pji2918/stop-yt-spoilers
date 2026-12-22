@@ -39,7 +39,7 @@ export function Toggle({
             aria-label={label}
             disabled={disabled}
             onClick={() => onChange(!checked)}
-            className={`flex items-center p-0.5 px-1 ${checked ? "justify-end" : "justify-start"} h-6 w-11 border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${tone.track}${className ? ` ${className}` : ""}`}
+            className={`flex items-center p-0.5 ${checked ? "justify-end" : "justify-start"} h-6 w-11 border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg ${tone.track}${className ? ` ${className}` : ""}`}
         >
             <span aria-hidden="true" className={`size-4 ${tone.knob}`} />
         </button>
