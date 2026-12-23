@@ -10,6 +10,8 @@ interface SettingsState {
     keywords: Keyword[];
     /** 비공식 API로 카드에 없는 설명, 게시 시각, 채널을 조회할지 여부입니다. */
     unofficialApiEnabled: boolean;
+    /** Data API로 설명과 게시 시각을 조회할지 여부입니다. 비공식 API로 얻지 못했을 때만 씁니다. */
+    dataApiEnabled: boolean;
     /** 유튜브 탭의 콘솔에 남기는 로그 단계입니다. */
     logLevel: LogLevel;
 }
@@ -21,6 +23,7 @@ interface SettingsActions {
     setEnabled: (enabled: boolean) => void;
     setRevealOnHover: (revealOnHover: boolean) => void;
     setUnofficialApiEnabled: (unofficialApiEnabled: boolean) => void;
+    setDataApiEnabled: (dataApiEnabled: boolean) => void;
     setLogLevel: (logLevel: LogLevel) => void;
 }
 
@@ -35,6 +38,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
             revealOnHover: false,
             keywords: [],
             unofficialApiEnabled: true,
+            dataApiEnabled: false,
             logLevel: "off",
             addKeyword: (text) =>
                 set((state) => ({
@@ -67,6 +71,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
             setRevealOnHover: (revealOnHover) => set({ revealOnHover }),
             setUnofficialApiEnabled: (unofficialApiEnabled) =>
                 set({ unofficialApiEnabled }),
+            setDataApiEnabled: (dataApiEnabled) => set({ dataApiEnabled }),
             setLogLevel: (logLevel) => set({ logLevel }),
         }),
         {
@@ -78,6 +83,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
                 revealOnHover: state.revealOnHover,
                 keywords: state.keywords,
                 unofficialApiEnabled: state.unofficialApiEnabled,
+                dataApiEnabled: state.dataApiEnabled,
                 logLevel: state.logLevel,
             }),
         },

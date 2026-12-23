@@ -185,4 +185,155 @@ export async function addKeyword(
     await page.close();
 }
 
+/** Data API 응답 항목의 게시 시점입니다. 테스트마다 달라질 필요가 없습니다. */
+const DATA_API_PUBLISH_DATE = "2026-12-20T10:00:00+09:00";
+
+/** 잘못된 키에 돌려주는 Data API 오류 응답 본문입니다. 실제 응답과 같은 형식입니다. */
+const API_KEY_INVALID_BODY = {
+    error: {
+        code: 400,
+        message: "API key not valid. Please pass a valid API key.",
+        errors: [{ reason: "badRequest" }],
+        status: "INVALID_ARGUMENT",
+        details: [
+            {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                reason: "API_KEY_INVALID",
+            },
+        ],
+    },
+};
+
+/** 확장 프로그램 배경에서 보내는 요청이 CORS로 막히지 않도록 붙이는 헤더입니다. */
+const CORS_HEADERS = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "X-Goog-Api-Key",
+    "access-control-allow-methods": "GET, OPTIONS",
+};
+
+/** routeDataApi가 받은 GET 요청 하나입니다. */
+export interface DataApiRequest {
+    /** 요청의 id 파라미터에 든 영상 ID 목록입니다. */
+    ids: string[];
+    /** X-Goog-Api-Key 헤더의 값입니다. 헤더가 없으면 null입니다. */
+    apiKey: string | null;
+}
+
+/** Data API 설정을 저장할 때 쓰는 값입니다. 생략한 항목은 바꾸지 않습니다. */
+export interface DataApiSettings {
+    /** 저장할 API 키입니다. 저장하면 이전 중지 상태도 지웁니다. */
+    apiKey?: string;
+    /** Data API 사용 여부입니다. */
+    enabled?: boolean;
+}
+
+// 옵션 페이지의 chrome.storage를 쓰므로 WXT의 browser 타입을 같은 모양으로 씁니다.
+declare const chrome: typeof browser;
+
+/**
+ * googleapis 주소로 가는 Data API 요청을 가로채 응답합니다. 실제 Google에는 접속하지 않습니다.
+ * 키가 apiKey와 같으면 descriptions에 있는 영상 ID마다 설명을 응답하고, 다르면 실제와 같은 잘못된 키 오류(400)를 응답합니다.
+ * 확장 프로그램의 배경 서비스 워커가 보내는 요청도 이 경로로 가로챕니다.
+ * @returns 받은 GET 요청이 쌓이는 배열입니다. 테스트 중에도 요청이 생길 때마다 채워집니다.
+ */
+export async function routeDataApi(
+    context: BrowserContext,
+    descriptions: Record<string, string>,
+    apiKey: string,
+): Promise<DataApiRequest[]> {
+    const requests: DataApiRequest[] = [];
+    await context.route("https://www.googleapis.com/**", async (route) => {
+        if (route.request().method() === "OPTIONS") {
+            await route.fulfill({ status: 204, headers: CORS_HEADERS });
+            return;
+        }
+
+        const ids =
+            new URL(route.request().url()).searchParams.get("id")?.split(",") ??
+            [];
+        const requestKey = route.request().headers()["x-goog-api-key"] ?? null;
+        requests.push({ ids, apiKey: requestKey });
+
+        if (requestKey !== apiKey) {
+            await route.fulfill({
+                status: 400,
+                contentType: "application/json",
+                headers: CORS_HEADERS,
+                body: JSON.stringify(API_KEY_INVALID_BODY),
+            });
+            return;
+        }
+
+        const items = ids.flatMap((id) => {
+            const description = descriptions[id];
+            return description === undefined
+                ? []
+                : [
+                      {
+                          id,
+                          snippet: {
+                              description,
+                              publishedAt: DATA_API_PUBLISH_DATE,
+                              liveBroadcastContent: "none",
+                          },
+                      },
+                  ];
+        });
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: CORS_HEADERS,
+            body: JSON.stringify({ items }),
+        });
+    });
+    return requests;
+}
+
+/**
+ * Data API 키나 사용 여부를 확장 저장소에 바로 씁니다. 아직 설정 화면이 없으므로 옵션 페이지에서 chrome.storage를 호출하고, 끝나면 옵션 페이지를 닫습니다.
+ * 키를 저장하면 확장이 하는 것처럼 중지 상태도 지웁니다. 사용 여부는 settings의 state.dataApiEnabled만 바꾸고 나머지 값은 그대로 둡니다.
+ */
+export async function saveDataApi(
+    context: BrowserContext,
+    extensionId: string,
+    { apiKey, enabled }: DataApiSettings,
+): Promise<void> {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    await page.evaluate(
+        async (value) => {
+            if (value.apiKey !== undefined) {
+                await chrome.storage.local.set({ dataApiKey: value.apiKey });
+                await chrome.storage.local.remove("dataApiStatus");
+            }
+
+            if (value.enabled !== undefined) {
+                const result = await chrome.storage.local.get("settings");
+                const raw: unknown = result.settings;
+                // 저장된 settings는 zustand persist 형식의 JSON 문자열임
+                const parsed: unknown =
+                    typeof raw === "string" ? JSON.parse(raw) : undefined;
+                const stored: object =
+                    typeof parsed === "object" && parsed !== null ? parsed : {};
+                const state = "state" in stored ? stored.state : undefined;
+                const version =
+                    "version" in stored ? stored.version : undefined;
+                await chrome.storage.local.set({
+                    settings: JSON.stringify({
+                        state: {
+                            ...(typeof state === "object" && state !== null
+                                ? state
+                                : {}),
+                            dataApiEnabled: value.enabled,
+                        },
+                        version: typeof version === "number" ? version : 1,
+                    }),
+                });
+            }
+        },
+        { apiKey, enabled },
+    );
+    await page.close();
+}
+
 export { expect };

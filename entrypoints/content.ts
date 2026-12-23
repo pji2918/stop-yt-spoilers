@@ -1,4 +1,10 @@
 import "../assets/content.css";
+import {
+    fetchDataApiDetails,
+    readDataApiDetails,
+    resumeDataApi,
+} from "../utils/dataApiClient";
+import { watchDataApi } from "../utils/dataApiStorage";
 import { extractCard, findCards } from "../utils/extract";
 import type { ExtractedCard } from "../utils/extract";
 import { isLogEnabled, logInfoOnce } from "../utils/logger";
@@ -50,21 +56,24 @@ export default defineContentScript({
     matches: ["*://*.youtube.com/*"],
     main() {
         // 팝업의 개수 요청은 hydration을 기다리지 않도록 즉시 등록합니다.
-        // Firefox는 리스너가 반환한 Promise를 응답으로 사용
+        // 리스너가 반환한 Promise가 응답으로 쓰임
         // eslint-disable-next-line @typescript-eslint/no-misused-promises
         browser.runtime.onMessage.addListener((message: unknown) => {
             if (!isTabCountMessage(message)) {
-                return;
+                return undefined;
+            }
+
+            if (useSettingsStore.persist.hasHydrated()) {
+                return Promise.resolve(countHiddenVideos());
             }
 
             return new Promise<number>((resolve) => {
-                if (useSettingsStore.persist.hasHydrated()) {
-                    resolve(countHiddenVideos());
-                } else {
+                // 응답은 hydration이 끝난 뒤 한 번만 보내므로 리스너를 바로 해제
+                const stopListening =
                     useSettingsStore.persist.onFinishHydration(() => {
+                        stopListening();
                         resolve(countHiddenVideos());
                     });
-                }
             });
         });
 
@@ -90,6 +99,12 @@ function start(): void {
     useSettingsStore.subscribe(() => {
         syncRootAttributes();
         setRevealedCard(null);
+        scheduleScan();
+    });
+
+    // 키나 중지 상태가 바뀌면 멈춘 Data API 조회를 다시 보내도록 카드를 다시 판정
+    watchDataApi(() => {
+        resumeDataApi();
         scheduleScan();
     });
 
@@ -212,7 +227,8 @@ function processCard(card: Element): void {
 }
 
 /**
- * 카드를 가릴지 판정합니다. 비공식 API로 조회한 정보가 있으면 카드 정보와 합쳐서 판정합니다.
+ * 카드를 가릴지 판정합니다. 조회한 정보가 있으면 카드 정보와 합쳐서 판정합니다.
+ * 비공식 API 결과가 없고 Data API 결과가 있으면 Data API 결과를 쓰며, 채널이 없으므로 oEmbed로 채널을 확인합니다.
  * 아직 조회하지 않았으면 카드 정보로 먼저 판정하고, 조회가 결과를 바꿀 수 있을 때만 조회합니다.
  */
 function judgeCard(card: Element, extracted: ExtractedCard): void {
@@ -226,11 +242,14 @@ function judgeCard(card: Element, extracted: ExtractedCard): void {
     const { keywords } = useSettingsStore.getState();
     if (details !== undefined) {
         const merged = applyDetails(info, details);
-        const target = getHideTarget(merged, keywords);
-        confirmTarget(card, videoId, target);
-        if (target !== null) {
-            logHiddenByDescription(videoId, info, merged);
+        // 비공식 API 결과가 객체가 아니면(null 또는 undefined) 결과는 Data API의 것이므로 채널을 oEmbed로 확인
+        const unofficial = readUnofficialDetails(videoId);
+        if (unofficial === null || unofficial === undefined) {
+            judgeByCard(card, { ...extracted, info: merged }, info);
+            return;
         }
+
+        confirmInfo(card, videoId, merged, info);
         return;
     }
 
@@ -249,13 +268,59 @@ function judgeCard(card: Element, extracted: ExtractedCard): void {
  * 비공식 API로 조회한 정보를 읽습니다. 전역 on/off나 비공식 API 설정이 꺼져 있으면 조회하지 않고 null을 반환합니다.
  * @returns 확정된 정보입니다. 조회에 실패했거나 중지됐으면 null, 아직 모르면 undefined를 반환합니다.
  */
-function readUsableDetails(videoId: string): VideoDetails | null | undefined {
+function readUnofficialDetails(
+    videoId: string,
+): VideoDetails | null | undefined {
     const { enabled, unofficialApiEnabled } = useSettingsStore.getState();
     return enabled && unofficialApiEnabled ? readVideoDetails(videoId) : null;
 }
 
 /**
+ * 영상 정보를 읽습니다. 비공식 API로 조회한 정보를 먼저 보고, 객체가 아니면 Data API로 조회한 정보를 봅니다.
+ * 비공식 API 결과는 중지나 설정 변경으로 null에서 undefined로 바뀔 수 있습니다. 이때 Data API 결과를 버리면
+ * 카드가 잠깐 풀리고 조회가 다시 나가므로, Data API 결과가 있으면 그대로 씁니다.
+ * 전역 on/off가 꺼져 있으면 조회하지 않고 null을 반환합니다.
+ * @returns 확정된 정보입니다. 조회에 실패했거나 중지됐으면 null, 아직 모르면 undefined를 반환합니다.
+ */
+function readUsableDetails(videoId: string): VideoDetails | null | undefined {
+    const { enabled, dataApiEnabled } = useSettingsStore.getState();
+    if (!enabled) {
+        return null;
+    }
+
+    const details = readUnofficialDetails(videoId);
+    if (details !== null && details !== undefined) {
+        return details;
+    }
+
+    if (!dataApiEnabled) {
+        return details;
+    }
+
+    const dataApiDetails = readDataApiDetails(videoId);
+    if (details === null) {
+        return dataApiDetails;
+    }
+
+    // 비공식 API를 아직 모르면 Data API 결과가 객체일 때만 쓰고, 아니면 비공식 API를 먼저 조회
+    return dataApiDetails === null ? undefined : dataApiDetails;
+}
+
+/**
+ * 아직 모르는 영상 정보를 조회합니다. 비공식 API 조회가 끝나지 않았으면 비공식 API를, 그 밖에는 Data API를 조회합니다.
+ * @returns 조회가 끝나면 끝나는 Promise입니다. 결과는 캐시에 남습니다.
+ */
+function fetchUsableDetails(videoId: string): Promise<VideoDetails | null> {
+    if (readUnofficialDetails(videoId) === undefined) {
+        return fetchVideoDetails(videoId);
+    }
+
+    return fetchDataApiDetails(videoId);
+}
+
+/**
  * 영상 정보 조회가 끝나면 카드를 처음부터 다시 읽고 판정합니다. 기다리는 동안 바뀐 설정과 카드 내용이 반영됩니다.
+ * 비공식 API가 실패해 Data API로 넘어가는 경우도 조회가 끝날 때마다 다시 판정하므로 같은 흐름을 탑니다.
  */
 function awaitDetails(card: Element, videoId: string): void {
     if (awaitedVideoIds.get(card) === videoId) {
@@ -263,7 +328,7 @@ function awaitDetails(card: Element, videoId: string): void {
     }
 
     awaitedVideoIds.set(card, videoId);
-    void fetchVideoDetails(videoId).then(() => {
+    void fetchUsableDetails(videoId).then(() => {
         // 기다리는 동안 카드가 다른 영상으로 바뀌었으면 새 영상의 콜백이 처리
         if (awaitedVideoIds.get(card) !== videoId) {
             return;
@@ -288,6 +353,24 @@ function confirmTarget(
     setHideAttr(card, target);
     if (target !== null) {
         reportHidden(videoId);
+    }
+}
+
+/**
+ * 현재 키워드 설정으로 판정 대상을 구해 카드에 반영합니다. 설명 때문에 가려졌으면 로그를 남깁니다.
+ * @param info 판정에 쓸 영상 정보입니다. 조회한 정보를 합친 값일 수 있습니다.
+ * @param cardInfo 카드에서 읽은 원본 영상 정보입니다. 설명을 뺀 판정과 비교할 때 씁니다.
+ */
+function confirmInfo(
+    card: Element,
+    videoId: string,
+    info: VideoInfo,
+    cardInfo: VideoInfo,
+): void {
+    const target = getHideTarget(info, useSettingsStore.getState().keywords);
+    confirmTarget(card, videoId, target);
+    if (target !== null) {
+        logHiddenByDescription(videoId, cardInfo, info);
     }
 }
 
@@ -330,55 +413,43 @@ function logHiddenByDescription(
 }
 
 /**
- * 현재 키워드 설정으로 카드를 가릴지 판정합니다. 카드 정보만으로 판정하며, 비공식 API가 꺼져 있거나 조회에 실패했을 때 씁니다.
+ * 현재 키워드 설정으로 카드를 가릴지 판정합니다. 카드 정보만으로 판정하며, 비공식 API와 Data API가 모두 꺼져 있거나 조회에 실패했을 때 씁니다.
  * 시청 추천 카드와 쇼츠 카드는 채널을 DOM에서 알 수 없는 경우가 있으므로, 채널을 못 찾았고 화이트리스트가 있는 키워드에 일치하면 oEmbed로 채널을 확인합니다.
- * 확인 전까지는 가려 둡니다.
+ * 확인 전까지는 가려 둡니다. 조회한 정보를 합쳐 판정할 때는 cardInfo에 카드 원본 정보를 넘깁니다.
  */
 function judgeByCard(
     card: Element,
     { videoId, info, kind }: ExtractedCard,
+    cardInfo: VideoInfo = info,
 ): void {
+    // 조회 결과가 바뀌었는지 확인하려고 판정할 때의 결과를 기억
+    const details = readUsableDetails(videoId);
     const { keywords } = useSettingsStore.getState();
-    const target = getHideTarget(info, keywords);
-    setHideAttr(card, target);
-
-    if (kind === "standard" || info.channel !== null) {
-        if (target !== null) {
-            reportHidden(videoId);
-        }
-        return;
-    }
-
-    const needsChannel = keywords.some(
-        (keyword) =>
-            keyword.channels.length > 0 && matchesKeyword(info, keyword),
-    );
+    const needsChannel =
+        kind !== "standard" &&
+        info.channel === null &&
+        keywords.some(
+            (keyword) =>
+                keyword.channels.length > 0 && matchesKeyword(info, keyword),
+        );
     if (!needsChannel) {
-        if (target !== null) {
-            reportHidden(videoId);
-        }
+        confirmInfo(card, videoId, info, cardInfo);
         return;
     }
 
+    setHideAttr(card, getHideTarget(info, keywords));
     void fetchChannelHandle(videoId).then((handle) => {
-        // 조회하는 동안 카드의 영상이 바뀌었으면 결과를 무시합니다.
+        // 조회하는 동안 카드의 영상이 바뀌었거나 조회 결과가 바뀌었으면 결과를 무시합니다.
         // 늦게 온 oEmbed 응답이 조회 결과로 내린 판정을 덮어쓰지 않게 함
         if (
             handle === null ||
             cardVideoIds.get(card) !== videoId ||
-            readUsableDetails(videoId) !== null
+            readUsableDetails(videoId) !== details
         ) {
             return;
         }
 
-        const confirmedTarget = getHideTarget(
-            { ...info, channel: handle },
-            useSettingsStore.getState().keywords,
-        );
-        setHideAttr(card, confirmedTarget);
-        if (confirmedTarget !== null) {
-            reportHidden(videoId);
-        }
+        confirmInfo(card, videoId, { ...info, channel: handle }, cardInfo);
     });
 }
 

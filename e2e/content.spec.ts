@@ -4,7 +4,9 @@ import {
     test,
     expect,
     addKeyword,
+    routeDataApi,
     routeYoutube,
+    saveDataApi,
     videoCard,
     type PlayerAnswer,
 } from "./fixtures";
@@ -149,6 +151,75 @@ function shortsCard(id: string, title: string): string {
         <h3><a href="/shorts/${id}">${title}</a></h3>
         <div class="shortsLockupViewModelHostMetadataSubhead">조회수 1만회</div>
     </ytm-shorts-lockup-view-model-v2>`;
+}
+
+/** 제목에 키워드 LCK가 있는 시청 추천 카드입니다. */
+function lckCard(): string {
+    return lockupCard({
+        href: "/watch?v=lck",
+        title: "LCK 하이라이트",
+        channel: "LCK",
+        age: "2일 전",
+        views: "5.4만",
+    });
+}
+
+/** 제목에는 키워드가 없고, 재생 설명에만 키워드가 있을 수 있는 시청 추천 카드입니다. */
+function vlogCard(): string {
+    return lockupCard({
+        href: "/watch?v=vlog",
+        title: "오늘의 브이로그",
+        channel: "Vlogger",
+        age: "1일 전",
+        views: "1만",
+    });
+}
+
+/**
+ * 키워드 LCK에 채널 핸들을 추가합니다. 옵션 페이지에서 LCK 행을 펼쳐 채널을 입력하고 목록에 나타나면 옵션 페이지를 닫습니다.
+ */
+async function addChannelToLck(
+    context: BrowserContext,
+    extensionId: string,
+    handle: string,
+): Promise<void> {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/options.html`);
+    await expect(page.getByRole("link", { name: "차단 목록" })).toBeVisible();
+
+    await page.getByText("LCK", { exact: true }).click();
+    await expect(page.getByText("가릴 대상")).toBeVisible();
+    await page
+        .getByRole("textbox", { name: "채널 핸들", exact: true })
+        .fill(handle);
+    await page.getByRole("button", { name: "채널 추가" }).click();
+    await expect(
+        page.getByRole("button", { name: `${handle} 수정` }),
+    ).toBeVisible();
+    await page.close();
+}
+
+/**
+ * oEmbed 요청에 영상 ID별 채널 주소를 응답하도록 등록합니다. routeYoutube보다 나중에 등록해야 이 응답이 먼저 쓰입니다.
+ * 주소를 적지 않은 영상은 author_url이 없는 응답을 줍니다.
+ * @returns 요청받은 영상 ID가 쌓이는 배열입니다.
+ */
+async function routeOembed(
+    context: BrowserContext,
+    authorUrls: Record<string, string>,
+): Promise<string[]> {
+    const requested: string[] = [];
+    await context.route("https://www.youtube.com/oembed**", async (route) => {
+        const watchUrl =
+            new URL(route.request().url()).searchParams.get("url") ?? "";
+        const videoId = new URL(watchUrl).searchParams.get("v") ?? "";
+        requested.push(videoId);
+        await route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify({ author_url: authorUrls[videoId] }),
+        });
+    });
+    return requested;
 }
 
 test("시청 추천에서 제목에 키워드가 있는 영상만 가림", async ({
@@ -598,4 +669,188 @@ test("콘솔 로그가 꺼져 있으면 유튜브 탭 콘솔에 아무것도 남
             ),
         )
         .toBe(true);
+});
+
+test("비공식 API가 실패하면 설명에만 있는 키워드를 Data API로 찾아 가림", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    await saveDataApi(context, extensionId, {
+        apiKey: "test-key",
+        enabled: true,
+    });
+    const requests = await routeDataApi(
+        context,
+        { vlog: "오늘 경기 #LCK", food: "맛집 탐방" },
+        "test-key",
+    );
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [
+            vlogCard(),
+            lockupCard({
+                href: "/watch?v=food",
+                title: "오늘의 먹방",
+                channel: "Vlogger",
+                age: "1일 전",
+                views: "1만",
+            }),
+        ],
+        1,
+        { vlog: { httpStatus: 500 }, food: { httpStatus: 500 } },
+    );
+
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(1);
+    await expect(hiddenCard(page, "오늘의 먹방")).toHaveCount(0);
+    expect(
+        requests.some(
+            (request) =>
+                request.apiKey === "test-key" && request.ids.includes("vlog"),
+        ),
+    ).toBe(true);
+});
+
+test("Data API가 꺼져 있으면 키가 있어도 비공식 API가 실패할 때 Data API를 조회하지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    await saveDataApi(context, extensionId, { apiKey: "test-key" });
+    const requests = await routeDataApi(
+        context,
+        { vlog: "오늘 경기 #LCK" },
+        "test-key",
+    );
+    const failed = context.waitForEvent(
+        "response",
+        (response) =>
+            response.url().includes("/youtubei/v1/player") &&
+            response.status() === 500,
+    );
+    const page = await openYoutube(context, WATCH_URL, [vlogCard()], 0, {
+        vlog: { httpStatus: 500 },
+    });
+
+    await failed;
+    // 확장 프로그램이 응답을 처리할 시간을 줌
+    await page.waitForTimeout(100);
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(0);
+    expect(requests).toHaveLength(0);
+});
+
+test("키가 틀리면 설명 키워드 카드를 가리지 않고, 올바른 키를 저장하면 새로고침 없이 같은 탭에서 가림", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    await saveDataApi(context, extensionId, {
+        apiKey: "wrong-key",
+        enabled: true,
+    });
+    const requests = await routeDataApi(
+        context,
+        { vlog: "오늘 경기 #LCK" },
+        "right-key",
+    );
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [lckCard(), vlogCard()],
+        1,
+        { vlog: { httpStatus: 500 } },
+    );
+
+    // 잘못된 키의 응답을 처리할 시간을 줌
+    await expect.poll(() => requests.length).toBe(1);
+    await page.waitForTimeout(100);
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(0);
+
+    await saveDataApi(context, extensionId, { apiKey: "right-key" });
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(1);
+    await expect(hiddenCard(page, "LCK 하이라이트")).toHaveCount(1);
+    expect(requests.map((request) => request.apiKey)).toEqual([
+        "wrong-key",
+        "right-key",
+    ]);
+});
+
+test("쇼츠 카드는 채널이 예외 채널이면 설명 키워드가 있어도 가리지 않고, 다른 채널이면 가림", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    await addChannelToLck(context, extensionId, "@TestChannel");
+    await saveDataApi(context, extensionId, {
+        apiKey: "test-key",
+        enabled: true,
+    });
+    await routeDataApi(
+        context,
+        {
+            "short-ok": "오늘 경기 LCK 요약",
+            "short-other": "오늘 경기 LCK 요약",
+        },
+        "test-key",
+    );
+    const cards = [
+        shortsCard("short-ok", "오늘의 먹방"),
+        shortsCard("short-other", "오늘의 브이로그"),
+    ];
+    await routeYoutube(context, cards, {
+        "short-ok": { httpStatus: 500 },
+        "short-other": { httpStatus: 500 },
+    });
+    // routeYoutube 뒤에 등록해 oEmbed 요청이 이 응답을 받도록 함
+    const oembedRequests = await routeOembed(context, {
+        "short-ok": "https://www.youtube.com/@TestChannel",
+        "short-other": "https://www.youtube.com/@Other",
+    });
+
+    const page = await context.newPage();
+    await page.goto(WATCH_URL);
+    await expect
+        .poll(() => oembedRequests)
+        .toEqual(expect.arrayContaining(["short-ok", "short-other"]));
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(1);
+    await expect(hiddenCard(page, "오늘의 먹방")).toHaveCount(0);
+});
+
+test("Data API로 가린 카드는 비공식 API를 다시 켜도 가려진 상태를 유지하고 플레이어 요청을 보내지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    await saveDataApi(context, extensionId, {
+        apiKey: "test-key",
+        enabled: true,
+    });
+    await routeDataApi(context, { vlog: "오늘 경기 #LCK" }, "test-key");
+    const labPage = await openExperimental(context, extensionId);
+    const apiSwitch = labPage.getByRole("switch", { name: "비공식 API 사용" });
+    await apiSwitch.click();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+
+    const playerBodies: string[] = [];
+    context.on("request", (request) => {
+        if (request.url().includes("/youtubei/v1/player")) {
+            playerBodies.push(request.postData() ?? "");
+        }
+    });
+    const youtubePage = await openYoutube(context, WATCH_URL, [vlogCard()], 1, {
+        vlog: { description: "오늘 경기 #LCK" },
+    });
+
+    await labPage.bringToFront();
+    await apiSwitch.click();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "true");
+
+    await youtubePage.bringToFront();
+    // 설정 변경 뒤 카드를 다시 판정할 시간을 줌
+    await youtubePage.waitForTimeout(100);
+    await expect(hiddenCard(youtubePage, "오늘의 브이로그")).toHaveCount(1);
+    expect(playerBodies.some((body) => body.includes('"videoId":"vlog"'))).toBe(
+        false,
+    );
 });

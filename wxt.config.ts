@@ -5,8 +5,8 @@ import { defineConfig } from "wxt";
 export default defineConfig({
     modules: ["@wxt-dev/module-react"],
     manifest: {
-        // 설명 매칭에 쓰는 RegExp.escape를 지원하는 최소 버전
-        minimum_chrome_version: "136",
+        // RegExp.escape와 리스너가 반환한 Promise를 응답으로 쓰는 기능(Chrome 148+, 단계적 배포라 152로 설정)을 지원하는 최소 버전
+        minimum_chrome_version: "152",
         permissions: ["storage"],
         browser_specific_settings: {
             gecko: {
