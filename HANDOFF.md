@@ -2,14 +2,15 @@
 
 ## 현재 상태
 
-- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이다. F0(확장 컨텍스트 확인), F1(실험실 시안), F2(조회·판정 로직)는 완료됐고, F2는 사용자가 2026-12-23에 승인했다(커밋 fa9518e). F3(실험실 화면)은 구현과 검증이 끝나 사용자 승인을 기다린다. 승인되면 다음은 F4(검증·문서)다. F가 끝나면 9단계(실험실 Data API)로 간다.
-- 후속 작업 F 현황(2026-12-23). 결정과 단계별 계획은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
+- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지)도 F0~F4가 모두 끝났다(2026-12-23). 다음은 9단계(실험실 Data API)다.
+- 후속 작업 F 완료(2026-12-23). 결정과 단계별 계획은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
     - 방법: 유튜브 내부 API(`POST /youtubei/v1/player`)로 카드에 없는 설명, 게시 시각, 채널 핸들을 읽는다. API 키와 로그인 쿠키가 필요 없다. 측정값은 [유튜브 DOM 조사](docs/handoff/dom-research.md) 2026-12-23 절에 있다.
     - F0 완료: 확장 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 모두 성공했다. 우회 코드는 필요 없다.
     - F1 완료(사용자 확정, 2026-12-23): 실험실 시안을 Figma `설정/실험실` 페이지에 추가했고 사용자가 문구와 링크를 고쳐 확정했다. 9단계의 Data API 항목까지 포함한다. 명세는 [디자인](docs/handoff/design.md) 실험실 절에 있다.
     - F2 완료·사용자 승인됨(2026-12-23, 커밋 fa9518e): `utils/playerApi.ts`와 `utils/logger.ts`를 새로 만들고 `utils/{types,settings,match,extract}.ts`와 `entrypoints/content.ts`를 고쳤다. 카드 글자에 키워드가 없어도 영상 설명에 있으면 가린다. 비공식 API 토글과 로그 단계를 바꾸는 화면은 F3에서 만들었다. 검증 결과와 받아들인 한계는 [검증 현황](docs/handoff/verification.md) F2 절에 있다.
     - F2에서 추가로 정한 것: 설명 본문은 단어 단위로 매칭한다(사용자 결정, [기능 요구사항](docs/handoff/requirements.md) 참고). 요청에 `hl`을 넣지 않는다. 설정이 바뀔 때마다 content script의 `start()`가 다시 실행되던 기존 버그를 함께 고쳤다(사용자 결정).
-    - F3 구현·검증 완료(2026-12-23, 커밋 전, 사용자 승인 대기): 실험실 화면에 "비공식 API 사용" 토글과 "콘솔 로그" 4단계 슬라이더를 넣었다. `components/Slider.tsx`와 `assets/icons/science.svg`를 새로 만들고 `components/Icon.tsx`, `entrypoints/options/Drawer.tsx`, `entrypoints/options/pages/{ExperimentalPage,DisplayPage}.tsx`를 고쳤다. 사용자 결정: 콘솔 로그 설명은 Figma 문구를 쓴다, 행의 제목과 설명 간격은 실험실과 표시 설정 모두 4px로 한다, 슬라이더 아래 단계 글자도 눌리게 한다. 검증 결과와 한계는 [검증 현황](docs/handoff/verification.md) F3 절에 있다.
+    - F3 완료·사용자 승인됨(2026-12-23, 커밋 413f32f): 실험실 화면에 "비공식 API 사용" 토글과 "콘솔 로그" 4단계 슬라이더를 넣었다. `components/Slider.tsx`와 `assets/icons/science.svg`를 새로 만들고 `components/Icon.tsx`, `entrypoints/options/Drawer.tsx`, `entrypoints/options/pages/{ExperimentalPage,DisplayPage}.tsx`를 고쳤다. 사용자 결정: 콘솔 로그 설명은 Figma 문구를 쓴다, 행의 제목과 설명 간격은 실험실과 표시 설정 모두 4px로 한다, 슬라이더 아래 단계 글자도 눌리게 한다. 검증 결과와 한계는 [검증 현황](docs/handoff/verification.md) F3 절에 있다.
+    - F4 완료(2026-12-23): 실제 유튜브(Firefox)에서 설명에만 키워드가 있는 카드가 검색·추천·홈·쇼츠에서 가려지는 것을 확인했다. 로그인 상태, 구독 화면, 실제 설정 페이지의 토글과 슬라이더는 사용자가 확인했다. 코드 수정은 없었다. 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) F4 절에 있다.
 - 6단계(차단 개수) 완료: 커밋 0097a02 "feat: add blocked video count". 현재 탭 개수는 content가 응답하고, 누적은 background.ts가 기록한다.
 - 4단계(content script, 일반 영상 카드) 완료: 커밋 6f7e92b "feat: add card hiding". 설명 검사 변경은 커밋 53b6b6f.
 - 5단계(쇼츠 카드) 완료. 커밋 3bf4911 "feat: add shorts blocking".
@@ -40,18 +41,16 @@
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~8단계와 F0~F3 완료(F3은 승인 대기), 다음은 F4, 그 뒤 9단계
+- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~8단계와 F 완료, 다음은 9단계
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기, 2026-12-22 추가 조사, 2026-12-23 내부 API 조사 포함
-- [검증 현황](docs/handoff/verification.md) — F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
+- [검증 현황](docs/handoff/verification.md) — F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
 - [Data API 사전 확인](docs/handoff/api-notes.md) — 9단계 전에만 읽음
 
 ## 다음 단계
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 다음은 F4(검증·문서)다. F3의 사용자 승인을 받은 뒤 시작한다. 할 일은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
-- F4가 끝나면 멈추고 사용자 승인을 받는다.
-- 그 뒤 9단계(Data API)다. 사용자 결정으로 원래대로 진행하되, 비공식 API를 먼저 쓰고 실패할 때 Data API를 쓴다. 시작할 때 다시 정할 항목은 [구현 계획](docs/handoff/plan.md) 9단계에 있다.
+- 다음은 9단계(Data API)다. 사용자 결정으로 원래대로 진행하되, 비공식 API를 먼저 쓰고 실패할 때 Data API를 쓴다. 시작할 때 다시 정할 항목은 [구현 계획](docs/handoff/plan.md) 9단계에 있다.
 - 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.
