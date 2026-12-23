@@ -71,7 +71,7 @@
 - 토글 "비공식 API 사용" (기본 켬) / 설명 두 줄 "화면에 보이지 않는 설명과 해시태그도 유튜브에서 불러와 검사합니다." "비공식 API를 사용하므로 제대로 작동하지 않을 수 있습니다."
 - 토글 "YouTube Data API 사용" (기본 끔) / 설명 두 줄 "YouTube Data API를 사용하여 정확한 데이터를 불러옵니다." "비공식 API 사용이 켜져 있으면 비공식 API를 우선적으로 사용합니다."
     - 설명 아래 링크를 한 줄에 하나씩 둔다. 텍스트 스타일은 Hyperlink(13px, 굵게)이고, 코드 토큰은 `text-hyperlink`다. 시안의 글자 상자는 행 폭이지만, 코드에서는 글자 부분만 눌리게 한다.
-        - "API 키 발급 가이드 ↗": https://developers.google.com/youtube/registering_an_application
+        - "API 키 발급 가이드 ↗": https://developers.google.com/youtube/data/guides/authentication#prerequisites (사용자가 2026-12-23에 바꿈. Figma 주석에는 옛 주소가 남아 있음.)
         - "한도 안내 ↗": https://developers.google.com/youtube/data/determine_quota_cost
     - API 키 입력란 "API 키 입력" (비밀번호형). 항상 보이고, 토글이 꺼지면 테두리와 글자를 muted로 해 비활성으로 둔다. 입력이 1초 멈추거나 입력란을 벗어나면 자동 저장한다.
     - 오류는 입력창 테두리 2px 빨강 + 아래 한 줄. 토글이 꺼져 있거나 키를 입력하는 중에는 숨긴다.

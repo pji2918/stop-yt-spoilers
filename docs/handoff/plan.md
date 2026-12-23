@@ -1,6 +1,6 @@
 # 구현 계획
 
-현재 진행 단계: 8단계와 후속 작업 F(해시태그·설명 감지, F0~F4)까지 완료, 9단계는 구현을 마치고 9c의 사용자 확인만 남음(2026-12-23). 4~7단계의 밀린 브라우저 검증은 8단계와 함께 2026-12-22에 했다.
+현재 진행 단계: 9단계까지 완료(2026-12-23), 다음은 10단계(동기화). 4~7단계의 밀린 브라우저 검증은 8단계와 함께 2026-12-22에 했다.
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다.
 
@@ -22,7 +22,7 @@
     - 검증: 자동 검사(fmt:check, lint, compile, build, build:firefox, 단위 58/58, E2E Chromium 29/29) 통과. 브라우저 확인은 2026-12-22 일괄 진행했고, 사용자 재확인에서 실패로 적힌 것은 해시태그 감지뿐이다. 세부는 [검증 현황](verification.md) 8단계 절 참고. 옛 기록 "설치 전부터 열린 유튜브 탭은 새로고침 전까지 '아님'"은 틀렸다. Firefox에서 확장 재로드 후 새로고침 없이도 숫자가 뜬다(Chromium은 확인 안 함).
     - 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제한다.
 
-## 후속 작업 F (완료), 9단계 (사용자 확인 남음), 10~11단계 (미완료)
+## 후속 작업 F와 9단계 (완료), 10~11단계 (미완료)
 
 F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 완료, 2026-12-23)
 
@@ -61,7 +61,7 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 완�
         - 테스트: `e2e/options.spec.ts`(토글과 슬라이더 값 유지, 키보드·글자·눈금 조작, 눈금과 손잡이 위치, 좁은 창), `e2e/content.spec.ts`(토글을 끄면 요청 0건, 다시 켜면 열린 탭에서 가려짐, 로그 단계별 출력), `e2e/options-icons.spec.ts`(서랍 아이콘 5개).
     - F4. 검증·문서 (완료, 2026-12-23. 결과는 [검증 현황](verification.md) F4 절 참고): 정적 검사, 단위, E2E 통과. 실제 유튜브(Firefox)의 검색·추천·홈·쇼츠에서 설명에만 키워드가 있는 카드가 가려지는 것을 에이전트가 비로그인으로 확인함. 로그인 상태, 구독 화면, 실제 설정 페이지는 사용자가 확인함. 코드 수정은 없음.
 
-9. 실험실 YouTube Data API (선택 기능. 9a·9b 구현 완료, 9c 사용자 확인 남음, 2026-12-23. Figma 시안은 F1에서 확정됨, [디자인](design.md) 실험실 절)
+9. 실험실 YouTube Data API (선택 기능. 완료, 2026-12-23. Figma 시안은 F1에서 확정됨, [디자인](design.md) 실험실 절)
     - 결정(사용자, 2026-12-23)
         - 조회 순서는 비공식 API → Data API → 카드 글자. 두 토글은 독립임.
         - 영상 태그는 검사하지 않음. 게시 시각은 카드에 없을 때만 채움. 진행 중이거나 예정된 라이브의 게시 시각은 쓰지 않음. F의 결정과 같음.
@@ -79,12 +79,12 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 완�
         - `utils/dataApiStorage.ts`(신규): 키와 멈춤 상태(`dataApiStatus`)를 읽고 쓰고 감시함. 상태가 바뀌면 열린 유튜브 탭이 모두 다시 조회하므로, 같은 상태는 다시 쓰지 않음.
         - `utils/messages.ts`: `data-api/lookup`, `data-api/check-key` 메시지. `entrypoints/background.ts`와 `entrypoints/content.ts`의 `onMessage` 리스너는 Promise를 반환해 응답함. `async` 함수로 만들면 다른 메시지에도 응답하게 되므로 일반 함수로 둠.
         - `entrypoints/content.ts`: 비공식 API로 못 읽은 영상만 Data API로 조회함.
-    - 9b. 화면과 동의 (완료)
+    - 9b. 화면과 동의 (완료, 커밋 4f83cb8)
         - `entrypoints/options/pages/DataApiRow.tsx`(신규): 토글, 링크 2개, 키 입력란, 오류 문구. 저장 대기 중인 키는 타이머와 blur 중 먼저 온 쪽이 한 번만 저장함.
         - `utils/dataConsent.ts`(신규): Firefox에서만 동의를 요청하고 확인함. 다른 브라우저는 동의한 것으로 봄. background는 조회하기 전마다 동의를 확인하고, 없으면 `no-consent`로 멈춤.
         - `utils/useDataApiError.ts`(신규): 멈춤 상태를 읽어 화면에 오류를 표시함.
         - `components/TextInput.tsx`(비활성 모양), `assets/theme.css`(`text-hyperlink` 토큰), `wxt.config.ts`(최소 버전과 `data_collection_permissions`).
-    - 9c. 검증·문서 (문서 완료, 사용자 확인 남음): 순서는 [검증 현황](verification.md) 9단계 절 참고.
+    - 9c. 검증·문서 (완료): 사용자가 실제 API 키와 실제 브라우저로 확인함. 확인 중 찾은 오류 깜빡임을 고침. 결과는 [검증 현황](verification.md) 9단계 절 참고.
 10. 동기화: background.ts가 local ↔ storage.sync 반영, 키워드 1개당 항목 1개(8KB 제한), 새 기기의 빈 설정이 원격을 덮어쓰지 않게, 용량 초과 시 local 유지. API 키, Data API 토글, 전체 켜기/끄기(`enabled`)는 sync 제외. Data API 토글(`dataApiEnabled`)은 `settings` 안에 있으므로 반영할 때 따로 빼야 함. `dataApiKey`와 `dataApiStatus`도 sync 제외. `unofficialApiEnabled`와 `logLevel`의 동기화 여부는 이 단계에서 정함
 11. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css, e2e/example.spec.ts) 삭제 요청.
 

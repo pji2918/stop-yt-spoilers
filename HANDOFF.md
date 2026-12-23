@@ -2,7 +2,7 @@
 
 ## 현재 상태
 
-- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지)도 F0~F4가 모두 끝났다(2026-12-23). 9단계(실험실 Data API)는 9a(조회)와 9b(설정 화면과 Firefox 동의)까지 구현했다(2026-12-23). 남은 것은 9c의 사용자 확인이다.
+- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지)도 F0~F4가 모두 끝났다(2026-12-23). 9단계(실험실 Data API)도 9a~9c가 모두 끝났다(2026-12-23). 다음은 10단계(동기화)다.
 - 후속 작업 F 완료(2026-12-23). 결정과 단계별 계획은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
     - 방법: 유튜브 내부 API(`POST /youtubei/v1/player`)로 카드에 없는 설명, 게시 시각, 채널 핸들을 읽는다. API 키와 로그인 쿠키가 필요 없다. 측정값은 [유튜브 DOM 조사](docs/handoff/dom-research.md) 2026-12-23 절에 있다.
     - F0 완료: 확장 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 모두 성공했다. 우회 코드는 필요 없다.
@@ -11,10 +11,10 @@
     - F2에서 추가로 정한 것: 설명 본문은 단어 단위로 매칭한다(사용자 결정, [기능 요구사항](docs/handoff/requirements.md) 참고). 요청에 `hl`을 넣지 않는다. 설정이 바뀔 때마다 content script의 `start()`가 다시 실행되던 기존 버그를 함께 고쳤다(사용자 결정).
     - F3 완료·사용자 승인됨(2026-12-23, 커밋 413f32f): 실험실 화면에 "비공식 API 사용" 토글과 "콘솔 로그" 4단계 슬라이더를 넣었다. `components/Slider.tsx`와 `assets/icons/science.svg`를 새로 만들고 `components/Icon.tsx`, `entrypoints/options/Drawer.tsx`, `entrypoints/options/pages/{ExperimentalPage,DisplayPage}.tsx`를 고쳤다. 사용자 결정: 콘솔 로그 설명은 Figma 문구를 쓴다, 행의 제목과 설명 간격은 실험실과 표시 설정 모두 4px로 한다, 슬라이더 아래 단계 글자도 눌리게 한다. 검증 결과와 한계는 [검증 현황](docs/handoff/verification.md) F3 절에 있다.
     - F4 완료(2026-12-23): 실제 유튜브(Firefox)에서 설명에만 키워드가 있는 카드가 검색·추천·홈·쇼츠에서 가려지는 것을 확인했다. 로그인 상태, 구독 화면, 실제 설정 페이지의 토글과 슬라이더는 사용자가 확인했다. 코드 수정은 없었다. 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) F4 절에 있다.
-- 9단계 구현 완료(2026-12-23). 결정과 구현 내용은 [구현 계획](docs/handoff/plan.md) 9단계, 검증 결과와 사용자가 확인할 순서는 [검증 현황](docs/handoff/verification.md) 9단계 절에 있다.
+- 9단계 완료(2026-12-23). 결정과 구현 내용은 [구현 계획](docs/handoff/plan.md) 9단계, 검증 결과는 [검증 현황](docs/handoff/verification.md) 9단계 절에 있다.
     - 9a(커밋 edf3626 "feat: add YouTube Data API lookup"): 비공식 API로 못 읽은 영상의 설명과 게시 시각을 background에서 `videos.list`로 읽는다. `utils/{dataApi,dataApiClient,dataApiStorage}.ts`와 테스트를 새로 만들고 `utils/{messages,settings}.ts`, `entrypoints/{background,content}.ts`를 고쳤다.
-    - 9b(커밋 "feat: add YouTube Data API settings"): 실험실 화면에 Data API 토글, 링크 2개, API 키 입력란, 오류 문구를 넣었다. `entrypoints/options/pages/DataApiRow.tsx`, `utils/dataConsent.ts`(Firefox 데이터 전송 동의), `utils/useDataApiError.ts`를 새로 만들고, `components/TextInput.tsx`에 비활성 모양을, `assets/theme.css`에 `text-hyperlink` 토큰을 추가했다.
-    - 9c(남음): 실제 API 키로 조회되는지, Firefox 동의 창이 제대로 동작하는지, Chrome에서 팝업 숫자가 나오는지 사용자가 확인한다.
+    - 9b(커밋 4f83cb8 "feat: add YouTube Data API settings"): 실험실 화면에 Data API 토글, 링크 2개, API 키 입력란, 오류 문구를 넣었다. `entrypoints/options/pages/DataApiRow.tsx`, `utils/dataConsent.ts`(Firefox 데이터 전송 동의), `utils/useDataApiError.ts`를 새로 만들고, `components/TextInput.tsx`에 비활성 모양을, `assets/theme.css`에 `text-hyperlink` 토큰을 추가했다.
+    - 9c 완료: 실제 API 키로 하는 조회, Firefox 동의 창(허용, 거부, 철회), Chrome 159의 팝업 숫자를 사용자가 확인했다. 확인 중 찾은 오류 문구 깜빡임을 고쳤고, 발급 가이드 링크와 동의 없음 로그 문구는 사용자가 직접 바꿨다.
     - 최소 브라우저 버전을 Chrome 136 → 152, Firefox 134 → 140으로 올렸다. 구버전용 우회 코드를 쓰지 않고 최신 문법을 쓰면서 최소 버전을 올린다(사용자 결정).
 - 6단계(차단 개수) 완료: 커밋 0097a02 "feat: add blocked video count". 현재 탭 개수는 content가 응답하고, 누적은 background.ts가 기록한다.
 - 4단계(content script, 일반 영상 카드) 완료: 커밋 6f7e92b "feat: add card hiding". 설명 검사 변경은 커밋 53b6b6f.
@@ -46,16 +46,16 @@
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~8단계와 F 완료, 9단계는 사용자 확인만 남음
+- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~9단계와 F 완료, 다음은 10단계
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기, 2026-12-22 추가 조사, 2026-12-23 내부 API 조사 포함
-- [검증 현황](docs/handoff/verification.md) — 9단계 검증 결과와 사용자 확인 순서, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
+- [검증 현황](docs/handoff/verification.md) — 9단계 검증 결과, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
 - [Data API 조사 결과](docs/handoff/api-notes.md) — 비용, 오류 응답, Firefox 데이터 전송 동의
 
 ## 다음 단계
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 다음은 9c(사용자 확인)다. 순서는 [검증 현황](docs/handoff/verification.md) 9단계 절에 있다. 문제가 없으면 10단계(동기화)를 시작한다.
+- 다음은 10단계(동기화)다. 정할 항목은 [구현 계획](docs/handoff/plan.md) 10단계에 있다.
 - 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.
