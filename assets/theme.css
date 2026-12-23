@@ -26,6 +26,10 @@
     --text-caption: 13px;
     --text-caption--line-height: 1.5;
     --text-caption--font-weight: 400;
+
+    --text-hyperlink: 13px;
+    --text-hyperlink--line-height: 1.5;
+    --text-hyperlink--font-weight: 700;
 }
 
 @layer base {

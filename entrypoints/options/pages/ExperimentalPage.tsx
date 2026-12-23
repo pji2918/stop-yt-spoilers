@@ -5,6 +5,8 @@ import type { LogLevel } from "@/utils/types";
 
 import { PageHeader } from "../PageHeader";
 
+import { DataApiRow } from "./DataApiRow";
+
 const LOG_LEVEL_OPTIONS: { value: LogLevel; label: string }[] = [
     { value: "off", label: "꺼짐" },
     { value: "error", label: "오류" },
@@ -47,6 +49,7 @@ export function ExperimentalPage() {
                         label="비공식 API 사용"
                     />
                 </div>
+                <DataApiRow />
                 <div className="flex flex-wrap items-center gap-4 border-b border-line p-5">
                     <div className="flex min-w-60 flex-1 flex-col gap-1">
                         <p className="text-label">콘솔 로그</p>

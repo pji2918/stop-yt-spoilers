@@ -6,14 +6,15 @@ const API_KEY_ITEM = "dataApiKey";
 /** Data API 조회를 멈춘 상태를 저장하는 storage.local 키입니다. */
 const STATUS_ITEM = "dataApiStatus";
 
-/** Data API 조회를 멈추게 한 오류의 종류입니다. 잘못된 키, 한도 초과, 그 밖의 거부, 네트워크·서버 오류가 이어진 경우입니다. */
-export type DataApiErrorKind = "invalid-key" | "quota" | "denied" | "network";
+/** Data API 조회를 멈추게 한 오류의 종류입니다. 잘못된 키, 한도 초과, 그 밖의 거부, 네트워크·서버 오류, 데이터 전송 동의 없음입니다. */
+export type DataApiErrorKind =
+    "invalid-key" | "quota" | "denied" | "network" | "no-consent";
 
 /** 저장된 중지 상태입니다. */
 export interface DataApiStatus {
     /** 조회를 멈추게 한 오류의 종류입니다. */
     error: DataApiErrorKind;
-    /** 조회를 다시 보낼 수 있는 시각(epoch 밀리초)입니다. null이면 키가 바뀌거나 다시 확인할 때까지 멈춥니다. */
+    /** 조회를 다시 보낼 수 있는 시각(epoch 밀리초)입니다. null이면 키가 바뀌거나, 다시 확인하거나, 데이터 전송 동의를 다시 받을 때까지 멈춥니다. */
     retryAt: number | null;
 }
 
@@ -26,7 +27,8 @@ export function isDataApiErrorKind(value: unknown): value is DataApiErrorKind {
         value === "invalid-key" ||
         value === "quota" ||
         value === "denied" ||
-        value === "network"
+        value === "network" ||
+        value === "no-consent"
     );
 }
 

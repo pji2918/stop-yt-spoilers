@@ -204,6 +204,21 @@ const API_KEY_INVALID_BODY = {
     },
 };
 
+/**
+ * 키는 맞지만 거부된 경우의 Data API 오류 응답 본문입니다. reason은 errors에 넣습니다.
+ * @returns 오류 응답 본문입니다.
+ */
+function refusalBody(reason: string) {
+    return {
+        error: {
+            code: 403,
+            message: "거부됨",
+            errors: [{ reason }],
+            status: "PERMISSION_DENIED",
+        },
+    };
+}
+
 /** 확장 프로그램 배경에서 보내는 요청이 CORS로 막히지 않도록 붙이는 헤더입니다. */
 const CORS_HEADERS = {
     "access-control-allow-origin": "*",
@@ -231,8 +246,17 @@ export interface DataApiSettings {
 declare const chrome: typeof browser;
 
 /**
+ * 키는 맞지만 거부하는 응답을 정하는 설정입니다. 지정하면 HTTP 403과 이 reason을 응답합니다.
+ */
+export interface DataApiRefusal {
+    /** 오류 응답의 errors에 넣을 reason입니다. 예: "quotaExceeded", "forbidden" */
+    reason: string;
+}
+
+/**
  * googleapis 주소로 가는 Data API 요청을 가로채 응답합니다. 실제 Google에는 접속하지 않습니다.
- * 키가 apiKey와 같으면 descriptions에 있는 영상 ID마다 설명을 응답하고, 다르면 실제와 같은 잘못된 키 오류(400)를 응답합니다.
+ * 키가 apiKey와 같으면 refusal이 있을 때 그 reason의 403 오류를, 없으면 descriptions에 있는 영상 ID마다 설명을 응답합니다.
+ * 키가 다르면 실제와 같은 잘못된 키 오류(400)를 응답합니다.
  * 확장 프로그램의 배경 서비스 워커가 보내는 요청도 이 경로로 가로챕니다.
  * @returns 받은 GET 요청이 쌓이는 배열입니다. 테스트 중에도 요청이 생길 때마다 채워집니다.
  */
@@ -240,6 +264,7 @@ export async function routeDataApi(
     context: BrowserContext,
     descriptions: Record<string, string>,
     apiKey: string,
+    refusal?: DataApiRefusal,
 ): Promise<DataApiRequest[]> {
     const requests: DataApiRequest[] = [];
     await context.route("https://www.googleapis.com/**", async (route) => {
@@ -260,6 +285,16 @@ export async function routeDataApi(
                 contentType: "application/json",
                 headers: CORS_HEADERS,
                 body: JSON.stringify(API_KEY_INVALID_BODY),
+            });
+            return;
+        }
+
+        if (refusal !== undefined) {
+            await route.fulfill({
+                status: 403,
+                contentType: "application/json",
+                headers: CORS_HEADERS,
+                body: JSON.stringify(refusalBody(refusal.reason)),
             });
             return;
         }
@@ -290,7 +325,7 @@ export async function routeDataApi(
 }
 
 /**
- * Data API 키나 사용 여부를 확장 저장소에 바로 씁니다. 아직 설정 화면이 없으므로 옵션 페이지에서 chrome.storage를 호출하고, 끝나면 옵션 페이지를 닫습니다.
+ * Data API 키나 사용 여부를 확장 저장소에 바로 씁니다. 콘텐츠 스크립트 테스트는 설정 화면을 거칠 필요가 없으므로 옵션 페이지에서 chrome.storage를 호출하고, 끝나면 옵션 페이지를 닫습니다.
  * 키를 저장하면 확장이 하는 것처럼 중지 상태도 지웁니다. 사용 여부는 settings의 state.dataApiEnabled만 바꾸고 나머지 값은 그대로 둡니다.
  */
 export async function saveDataApi(

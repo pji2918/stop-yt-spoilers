@@ -17,7 +17,7 @@ export function TextInput({ error, className, id, ...rest }: TextInputProps) {
                 id={inputId}
                 aria-invalid={hasError}
                 aria-describedby={hasError ? errorId : undefined}
-                className={`w-full bg-bg text-body text-fg placeholder:text-muted ${hasError ? "border-2 border-error px-[13px] py-[9px]" : "border border-fg px-3.5 py-2.5"}`}
+                className={`w-full bg-bg text-body text-fg placeholder:text-muted disabled:cursor-not-allowed disabled:border-muted disabled:text-muted ${hasError ? "border-2 border-error px-[13px] py-[9px]" : "border border-fg px-3.5 py-2.5"}`}
                 {...rest}
             />
             {hasError && (

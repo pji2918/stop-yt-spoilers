@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
-import { test, expect, addKeyword } from "./fixtures";
+import { test, expect, addKeyword, routeDataApi } from "./fixtures";
 
 /**
  * 옵션 페이지를 새 탭으로 열고 서랍이 그려질 때까지 기다립니다.
@@ -373,6 +373,171 @@ test("비공식 API 사용은 기본으로 켜져 있고, 끄면 다시 불러�
 
     await page.reload();
     await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+});
+
+/** Data API 테스트에서 쓰는 올바른 키와 잘못된 키입니다. */
+const RIGHT_KEY = "right-key";
+const WRONG_KEY = "wrong-key";
+
+/** Data API 오류별로 입력란 아래에 보이는 문구입니다. */
+const INVALID_KEY_MESSAGE = "API 키가 올바르지 않습니다.";
+const QUOTA_MESSAGE = "오늘 사용할 수 있는 한도를 모두 사용했습니다.";
+const DENIED_MESSAGE =
+    "YouTube Data API를 사용할 수 없습니다. API 키 설정을 확인해 주세요.";
+
+/**
+ * 실험실 페이지에서 YouTube Data API 사용을 켭니다.
+ * @returns 옵션 페이지입니다.
+ */
+async function openDataApi(
+    context: BrowserContext,
+    extensionId: string,
+): Promise<Page> {
+    const page = await openExperimental(context, extensionId);
+    const dataApiSwitch = page.getByRole("switch", {
+        name: "YouTube Data API 사용",
+    });
+    await dataApiSwitch.click();
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "true");
+    return page;
+}
+
+/** API 키 입력란에 키를 한 번에 넣고 바로 입력란을 떠납니다. */
+async function submitKey(page: Page, key: string): Promise<void> {
+    const keyInput = page.getByLabel("API 키", { exact: true });
+    await keyInput.fill(key);
+    await keyInput.blur();
+}
+
+test("YouTube Data API 사용은 기본으로 꺼져 있고, 켜야 키 입력란이 활성화되며 다시 불러와도 유지됨", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+    const dataApiSwitch = page.getByRole("switch", {
+        name: "YouTube Data API 사용",
+    });
+    const keyInput = page.getByLabel("API 키", { exact: true });
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(keyInput).toBeVisible();
+    await expect(keyInput).toBeDisabled();
+
+    await dataApiSwitch.click();
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(keyInput).toBeEnabled();
+
+    await page.reload();
+    await expect(
+        page.getByRole("switch", { name: "YouTube Data API 사용" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByLabel("API 키", { exact: true })).toBeEnabled();
+});
+
+test("잘못된 키를 한 글자씩 입력하면 멈춘 뒤 한 번만 확인해 오류를 보여 주고, 올바른 키로 바꾸면 오류가 사라짐", async ({
+    context,
+    extensionId,
+}) => {
+    const requests = await routeDataApi(context, {}, RIGHT_KEY);
+    const page = await openDataApi(context, extensionId);
+    const keyInput = page.getByLabel("API 키", { exact: true });
+
+    await keyInput.click();
+    await keyInput.pressSequentially(WRONG_KEY);
+    // 입력하는 동안에는 요청하지 않음
+    expect(requests).toHaveLength(0);
+
+    await expect(page.getByText(INVALID_KEY_MESSAGE)).toBeVisible();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.apiKey).toBe(WRONG_KEY);
+
+    await keyInput.fill(RIGHT_KEY);
+    await expect.poll(() => requests.length).toBe(2);
+    await expect(page.getByText(INVALID_KEY_MESSAGE)).toBeHidden();
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.apiKey).toBe(RIGHT_KEY);
+
+    await page.reload();
+    await expect(page.getByLabel("API 키", { exact: true })).toHaveValue(
+        RIGHT_KEY,
+    );
+});
+
+test("입력란을 떠나면 바로 저장되고 같은 키를 두 번 확인하지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    const requests = await routeDataApi(context, {}, RIGHT_KEY);
+    const page = await openDataApi(context, extensionId);
+    await submitKey(page, RIGHT_KEY);
+
+    await expect.poll(() => requests.length).toBe(1);
+    // 입력을 멈춘 뒤의 저장 시간(1초)이 지나도 두 번째 확인이 없어야 함
+    await page.waitForTimeout(1500);
+    expect(requests).toHaveLength(1);
+
+    await page.reload();
+    await expect(page.getByLabel("API 키", { exact: true })).toHaveValue(
+        RIGHT_KEY,
+    );
+});
+
+test("한도 초과와 그 밖의 거부는 각자의 문구를 보여 줌", async ({
+    context,
+    extensionId,
+}) => {
+    await routeDataApi(context, {}, RIGHT_KEY, { reason: "quotaExceeded" });
+    const page = await openDataApi(context, extensionId);
+    const dataApiSwitch = page.getByRole("switch", {
+        name: "YouTube Data API 사용",
+    });
+    await submitKey(page, RIGHT_KEY);
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeVisible();
+
+    await routeDataApi(context, {}, RIGHT_KEY, { reason: "forbidden" });
+    // 껐다 켜면 키를 다시 확인함
+    await dataApiSwitch.click();
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "false");
+    await dataApiSwitch.click();
+    await expect(page.getByText(DENIED_MESSAGE)).toBeVisible();
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeHidden();
+});
+
+test("사용 여부를 끄면 오류 문구가 사라짐", async ({
+    context,
+    extensionId,
+}) => {
+    await routeDataApi(context, {}, RIGHT_KEY, { reason: "quotaExceeded" });
+    const page = await openDataApi(context, extensionId);
+    const dataApiSwitch = page.getByRole("switch", {
+        name: "YouTube Data API 사용",
+    });
+    await submitKey(page, RIGHT_KEY);
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeVisible();
+
+    await dataApiSwitch.click();
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeHidden();
+});
+
+test("API 키 발급 가이드와 한도 안내 링크는 새 탭으로 열림", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+
+    const guide = page.getByRole("link", { name: "API 키 발급 가이드 ↗" });
+    await expect(guide).toHaveAttribute(
+        "href",
+        "https://developers.google.com/youtube/registering_an_application",
+    );
+    await expect(guide).toHaveAttribute("target", "_blank");
+
+    const quota = page.getByRole("link", { name: "한도 안내 ↗" });
+    await expect(quota).toHaveAttribute(
+        "href",
+        "https://developers.google.com/youtube/data/determine_quota_cost",
+    );
+    await expect(quota).toHaveAttribute("target", "_blank");
 });
 
 test("콘솔 로그 단계는 키보드와 글자 클릭으로 바꿀 수 있고 다시 불러와도 유지됨", async ({

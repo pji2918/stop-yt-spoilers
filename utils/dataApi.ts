@@ -6,6 +6,7 @@ import {
     saveDataApiStatus,
 } from "./dataApiStorage";
 import type { DataApiErrorKind } from "./dataApiStorage";
+import { hasDataConsent } from "./dataConsent";
 import { findHashtags } from "./match";
 import type { VideoDetails } from "./match";
 import type { DataApiReply } from "./messages";
@@ -64,9 +65,16 @@ export async function lookupVideos(videoIds: string[]): Promise<DataApiReply> {
             return { type: "stopped", error: null, retryAt: null };
         }
 
+        // 동의를 철회했으면 아무것도 보내지 않음
+        if (!(await hasDataConsent())) {
+            return await stop("no-consent");
+        }
+
         const status = await readDataApiStatus();
+        // 동의 없음 상태는 동의를 다시 받았으면 막지 않음
         if (
             status !== null &&
+            status.error !== "no-consent" &&
             (status.retryAt === null || Date.now() < status.retryAt)
         ) {
             return {
@@ -166,22 +174,29 @@ function collectReasons(data: unknown): string[] {
 }
 
 /**
- * 오류 종류에 따라 중지 상태를 저장하고, 중지 응답을 만듭니다.
+ * 오류 종류에 따라 중지 상태를 저장하고, 중지 응답을 만듭니다. 저장된 상태와 같으면 다시 쓰지 않습니다.
+ * 저장소가 바뀌면 열린 유튜브 탭마다 다시 조회하므로, 같은 상태를 계속 쓰면 조회가 끝없이 반복됩니다.
  * @returns 중지 응답입니다.
  */
 async function stop(error: DataApiErrorKind): Promise<DataApiReply> {
     consecutiveFailures = 0;
     const retryAt = stopUntil(error);
-    await saveDataApiStatus({ error, retryAt });
+    const stored = await readDataApiStatus();
+    const unchanged =
+        stored !== null && stored.error === error && stored.retryAt === retryAt;
+    if (!unchanged) {
+        await saveDataApiStatus({ error, retryAt });
+    }
+
     return { type: "stopped", error, retryAt };
 }
 
 /**
  * 오류 종류별로 조회를 다시 보낼 수 있는 시각을 구합니다.
- * @returns 다시 보낼 수 있는 시각(epoch 밀리초)입니다. 키가 바뀌거나 다시 확인할 때까지 멈추면 null을 반환합니다.
+ * @returns 다시 보낼 수 있는 시각(epoch 밀리초)입니다. 키가 바뀌거나, 다시 확인하거나, 동의를 다시 받을 때까지 멈추면 null을 반환합니다.
  */
 function stopUntil(error: DataApiErrorKind): number | null {
-    if (error === "invalid-key") {
+    if (error === "invalid-key" || error === "no-consent") {
         return null;
     }
 

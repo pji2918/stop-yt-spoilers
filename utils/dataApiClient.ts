@@ -18,6 +18,7 @@ const STOP_REASONS: Record<DataApiErrorKind | "no-key", string> = {
     quota: "한도 초과",
     denied: "거부",
     network: "연속 실패",
+    "no-consent": "데이터 전송 동의 없음",
 };
 
 /** 대기열에 든 조회의 결과를 받는 함수입니다. */

@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataApiStatus } from "./dataApiStorage";
 
-const storage: { apiKey: string; status: DataApiStatus | null } = vi.hoisted(
-    () => ({ apiKey: "", status: null }),
-);
+const storage: {
+    apiKey: string;
+    status: DataApiStatus | null;
+    consent: boolean;
+} = vi.hoisted(() => ({ apiKey: "", status: null, consent: true }));
+
+vi.mock("./dataConsent", () => ({
+    hasDataConsent: () => Promise.resolve(storage.consent),
+}));
 
 vi.mock("./dataApiStorage", () => ({
     readApiKey: () => Promise.resolve(storage.apiKey),
@@ -115,6 +121,7 @@ function idsOf(request: Request | undefined): string | null {
 beforeEach(() => {
     storage.apiKey = KEY;
     storage.status = null;
+    storage.consent = true;
 });
 
 afterEach(() => {
@@ -333,6 +340,49 @@ describe("lookupVideos 키와 중지 상태", () => {
         expect(
             requests.map((request) => request.headers.get("X-Goog-Api-Key")),
         ).toEqual(["old-key", "new-key"]);
+        expect(storage.status).toBeNull();
+    });
+});
+
+describe("lookupVideos 데이터 전송 동의", () => {
+    it("동의가 없으면 요청 없이 동의 없음으로 멈추고 상태를 저장한다", async () => {
+        const api = await loadApi();
+        storage.consent = false;
+        const requests = stubFetch(() => itemsResponse([]));
+
+        expect(await api.lookupVideos([ID])).toEqual({
+            type: "stopped",
+            error: "no-consent",
+            retryAt: null,
+        });
+        expect(storage.status).toEqual({ error: "no-consent", retryAt: null });
+        expect(requests).toHaveLength(0);
+    });
+
+    it("동의가 없는 상태에서 다시 조회해도 상태를 다시 저장하지 않는다", async () => {
+        const api = await loadApi();
+        storage.consent = false;
+        stubFetch(() => itemsResponse([]));
+
+        await api.lookupVideos([ID]);
+        const saved = storage.status;
+        expect(await api.lookupVideos([ID])).toEqual({
+            type: "stopped",
+            error: "no-consent",
+            retryAt: null,
+        });
+        expect(storage.status).toBe(saved);
+    });
+
+    it("동의를 다시 받았으면 저장된 동의 없음 상태를 무시하고 요청한 뒤 상태를 지운다", async () => {
+        const api = await loadApi();
+        storage.status = { error: "no-consent", retryAt: null };
+        const requests = stubFetch(() =>
+            itemsResponse([{ id: ID, description: "" }]),
+        );
+
+        expect(await api.lookupVideos([ID])).toMatchObject({ type: "videos" });
+        expect(requests).toHaveLength(1);
         expect(storage.status).toBeNull();
     });
 });
