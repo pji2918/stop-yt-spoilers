@@ -46,15 +46,18 @@
 
 비로그인 Firefox의 유튜브 페이지에서 측정하고, 마지막 항목만 확장 content script에서 확인함.
 
-- 요청: `POST https://www.youtube.com/youtubei/v1/player?prettyPrint=false`. 본문은 `{ context: { client: { clientName: "WEB", clientVersion, hl } }, videoId }`. API 키가 필요 없다.
+- 요청: `POST https://www.youtube.com/youtubei/v1/player?prettyPrint=false`. 본문은 `{ context: { client: { clientName: "WEB", clientVersion } }, videoId }`. API 키가 필요 없다.
+- `hl`은 보내지 않는다. 지원하지 않는 값(`xx-YY`)을 넣으면 정상 영상도 없는 영상과 같은 응답이 온다. `hl`을 빼도 `ko`, `ko-KR`, `en`과 설명이 같았다(영상 4개).
 - `X-Goog-FieldMask` 헤더로 필요한 필드만 받는다. 쓰는 필드는 `videoDetails.videoId`, `videoDetails.shortDescription`, `playabilityStatus.status`, `microformat.playerMicroformatRenderer`의 `publishDate`, `ownerProfileUrl`, `liveBroadcastDetails`다.
 - 크기: 마스크를 쓰면 전송량이 영상당 약 0.5KB(설명 길이에 따라 다름), 마스크 없이 약 4KB, `/watch` 페이지는 약 136KB다.
-- 정확도: `shortDescription`이 `/watch` 페이지의 값과 12/12 일치했다. `playabilityStatus`는 늘 `UNPLAYABLE`이지만 설명은 정상으로 온다.
+- 정확도: `shortDescription`이 `/watch` 페이지의 값과 12/12 일치했다. `playabilityStatus`는 `UNPLAYABLE`이지만 설명은 정상으로 온다. 회원 전용 영상도 같다.
+- 없는 영상과 잘못된 ID는 상태 200에 `playabilityStatus.status`가 `"ERROR"`인 값만 오고 `videoDetails`가 없다.
 - 연속 요청: 200/200이 상태 200이다. 동시 6개로 80건에 1.8초, 동시 12개로 80건에 1.0초이고, 1건은 중앙값 약 0.13초다.
 - 로그인 쿠키 없이(`credentials: "omit"`) 40/40 성공했다.
 - `clientVersion`이 `2.20240101.00.00`이어도 동작했다.
 - `ownerProfileUrl`은 대부분 `http://www.youtube.com/@핸들`(퍼센트 인코딩)이지만, 핸들이 없는 `/channel/UC…`도 드물게 있다.
 - 진행 중인 라이브는 `liveBroadcastDetails`에 `isLiveNow: true`와 `startTimestamp`만 있고 `endTimestamp`가 없다. 24시간 라이브는 `publishDate`가 몇 년 전일 수 있다.
 - 추가 감지 효과: 키워드 3개로 270개 영상을 보니, 제목에 키워드가 없는 영상 중 설명의 해시태그로 24개, 설명 본문으로 1개, 영상 태그로 6개가 더 걸렸다.
-- 확인하지 못한 것: 로그인 상태, 회원 전용·비공개·예정 영상의 응답.
+- 설명 본문 매칭 규칙 비교: 키워드와 무관한 영상 약 470개에서 잘못 걸린 수가 부분 문자열 규칙에서 단어 단위 규칙으로 바꾸면 `T1` 11→0개, `F1` 5→0개, `EPL` 14→2개로 줄었다. 관련 검색 6종에서 실제 관련 영상은 놓치지 않았다. 해시태그만 검사하면 관련 영상 4개를 놓쳤다.
+- 확인하지 못한 것: 로그인 상태, 비공개·예정 영상의 응답. 예정 영상은 찾지 못했다.
 - 확장 content script에서 보낸 요청도 Firefox 162와 Chromium 161에서 5/5 성공했고 설명 길이가 모두 맞았다. `credentials`가 `omit`이든 `same-origin`이든 결과가 같다.

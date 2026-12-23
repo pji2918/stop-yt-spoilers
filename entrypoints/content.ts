@@ -1,10 +1,18 @@
 import "../assets/content.css";
 import { extractCard, findCards } from "../utils/extract";
 import type { ExtractedCard } from "../utils/extract";
-import { getHideTarget, matchesKeyword } from "../utils/match";
+import { isLogEnabled, logInfoOnce } from "../utils/logger";
+import {
+    applyDetails,
+    getHideTarget,
+    matchesKeyword,
+    needsDetails,
+} from "../utils/match";
+import type { VideoDetails, VideoInfo } from "../utils/match";
 import { isTabCountMessage } from "../utils/messages";
 import type { RecordStatsMessage } from "../utils/messages";
 import { fetchChannelHandle } from "../utils/oembed";
+import { fetchVideoDetails, readVideoDetails } from "../utils/playerApi";
 import { useSettingsStore } from "../utils/settings";
 import type { KeywordTarget } from "../utils/types";
 
@@ -16,6 +24,9 @@ const REVEAL_ATTR = "data-syspoiler-revealed";
 
 /** 카드별로 마지막에 판정한 영상 ID입니다. 카드 요소가 재사용되어 영상이 바뀌었는지 확인합니다. */
 const cardVideoIds = new WeakMap<Element, string>();
+
+/** 카드별로 조회 응답을 기다리는 영상 ID입니다. 스캔할 때마다 콜백이 쌓이지 않게 합니다. */
+const awaitedVideoIds = new WeakMap<Element, string>();
 
 /** 재판정이 이미 예약되어 있으면 true입니다. */
 let scanScheduled = false;
@@ -61,7 +72,13 @@ export default defineContentScript({
         if (useSettingsStore.persist.hasHydrated()) {
             start();
         } else {
-            useSettingsStore.persist.onFinishHydration(start);
+            // 설정이 바뀌어 다시 불러올 때마다 호출되므로 첫 호출 때 해제
+            const stopListening = useSettingsStore.persist.onFinishHydration(
+                () => {
+                    stopListening();
+                    start();
+                },
+            );
         }
     },
 });
@@ -195,11 +212,129 @@ function processCard(card: Element): void {
 }
 
 /**
- * 현재 키워드 설정으로 카드를 가릴지 판정합니다.
+ * 카드를 가릴지 판정합니다. 비공식 API로 조회한 정보가 있으면 카드 정보와 합쳐서 판정합니다.
+ * 아직 조회하지 않았으면 카드 정보로 먼저 판정하고, 조회가 결과를 바꿀 수 있을 때만 조회합니다.
+ */
+function judgeCard(card: Element, extracted: ExtractedCard): void {
+    const { videoId, info } = extracted;
+    const details = readUsableDetails(videoId);
+    if (details === null) {
+        judgeByCard(card, extracted);
+        return;
+    }
+
+    const { keywords } = useSettingsStore.getState();
+    if (details !== undefined) {
+        const merged = applyDetails(info, details);
+        const target = getHideTarget(merged, keywords);
+        confirmTarget(card, videoId, target);
+        if (target !== null) {
+            logHiddenByDescription(videoId, info, merged);
+        }
+        return;
+    }
+
+    const target = getHideTarget(info, keywords);
+    if (!needsDetails(info, keywords)) {
+        confirmTarget(card, videoId, target);
+        return;
+    }
+
+    // 응답 전까지는 임시 판정이므로 누적 기록에 넣지 않음
+    setHideAttr(card, target);
+    awaitDetails(card, videoId);
+}
+
+/**
+ * 비공식 API로 조회한 정보를 읽습니다. 전역 on/off나 비공식 API 설정이 꺼져 있으면 조회하지 않고 null을 반환합니다.
+ * @returns 확정된 정보입니다. 조회에 실패했거나 중지됐으면 null, 아직 모르면 undefined를 반환합니다.
+ */
+function readUsableDetails(videoId: string): VideoDetails | null | undefined {
+    const { enabled, unofficialApiEnabled } = useSettingsStore.getState();
+    return enabled && unofficialApiEnabled ? readVideoDetails(videoId) : null;
+}
+
+/**
+ * 영상 정보 조회가 끝나면 카드를 처음부터 다시 읽고 판정합니다. 기다리는 동안 바뀐 설정과 카드 내용이 반영됩니다.
+ */
+function awaitDetails(card: Element, videoId: string): void {
+    if (awaitedVideoIds.get(card) === videoId) {
+        return;
+    }
+
+    awaitedVideoIds.set(card, videoId);
+    void fetchVideoDetails(videoId).then(() => {
+        // 기다리는 동안 카드가 다른 영상으로 바뀌었으면 새 영상의 콜백이 처리
+        if (awaitedVideoIds.get(card) !== videoId) {
+            return;
+        }
+
+        awaitedVideoIds.delete(card);
+        // 페이지에서 빠진 카드는 가린 적이 없으므로 제외
+        if (card.isConnected) {
+            processCard(card);
+        }
+    });
+}
+
+/**
+ * 판정 결과를 카드에 반영합니다. 가림 대상이면 영상 ID를 누적 기록에 넣습니다.
+ */
+function confirmTarget(
+    card: Element,
+    videoId: string,
+    target: KeywordTarget | null,
+): void {
+    setHideAttr(card, target);
+    if (target !== null) {
+        reportHidden(videoId);
+    }
+}
+
+/**
+ * 설명 때문에 가려진 영상을 정보 로그로 남깁니다. 설명을 뺀 카드 정보로는 판정이 달라지는 경우에만 남깁니다.
+ */
+function logHiddenByDescription(
+    videoId: string,
+    info: VideoInfo,
+    merged: VideoInfo,
+): void {
+    if (!isLogEnabled("info")) {
+        return;
+    }
+
+    const { keywords } = useSettingsStore.getState();
+    const withoutDescription = {
+        ...merged,
+        description: info.description,
+        hashtags: info.hashtags,
+    };
+    if (
+        getHideTarget(withoutDescription, keywords) ===
+        getHideTarget(merged, keywords)
+    ) {
+        return;
+    }
+
+    const texts = keywords
+        .filter(
+            (keyword) =>
+                matchesKeyword(merged, keyword) &&
+                !matchesKeyword(withoutDescription, keyword),
+        )
+        .map((keyword) => keyword.text);
+    logInfoOnce(
+        videoId,
+        `설명 때문에 가린 영상: ${videoId} (키워드: ${texts.join(", ")})`,
+    );
+}
+
+/**
+ * 현재 키워드 설정으로 카드를 가릴지 판정합니다. 카드 정보만으로 판정하며, 비공식 API가 꺼져 있거나 조회에 실패했을 때 씁니다.
  * 시청 추천 카드와 쇼츠 카드는 채널을 DOM에서 알 수 없는 경우가 있으므로, 채널을 못 찾았고 화이트리스트가 있는 키워드에 일치하면 oEmbed로 채널을 확인합니다.
  * 확인 전까지는 가려 둡니다.
  */
-function judgeCard(
+function judgeByCard(
     card: Element,
     { videoId, info, kind }: ExtractedCard,
 ): void {
@@ -227,7 +362,12 @@ function judgeCard(
 
     void fetchChannelHandle(videoId).then((handle) => {
         // 조회하는 동안 카드의 영상이 바뀌었으면 결과를 무시합니다.
-        if (handle === null || cardVideoIds.get(card) !== videoId) {
+        // 늦게 온 oEmbed 응답이 조회 결과로 내린 판정을 덮어쓰지 않게 함
+        if (
+            handle === null ||
+            cardVideoIds.get(card) !== videoId ||
+            readUsableDetails(videoId) !== null
+        ) {
             return;
         }
 
@@ -256,7 +396,7 @@ function setHideAttr(card: Element, target: KeywordTarget | null): void {
 
 /**
  * 현재 탭에서 가림 중인 영상 수를 셉니다. 같은 영상이 여러 카드에 있으면 한 번만 셉니다.
- * 설정이 꺼져 있으면 0을 반환하고, oEmbed 대기 중인 임시 가림도 포함합니다.
+ * 설정이 꺼져 있으면 0을 반환하고, 조회를 기다리는 임시 가림도 포함합니다.
  * @returns 가림 중인 영상 수입니다.
  */
 function countHiddenVideos(): number {

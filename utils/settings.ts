@@ -1,13 +1,17 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { extensionStorage, watchStorage } from "./storage";
-import type { Keyword } from "./types";
+import type { Keyword, LogLevel } from "./types";
 
 interface SettingsState {
     /** 전역 on/off 여부입니다. 기기별로 따로 저장합니다. */
     enabled: boolean;
     revealOnHover: boolean;
     keywords: Keyword[];
+    /** 비공식 API로 카드에 없는 설명, 게시 시각, 채널을 조회할지 여부입니다. */
+    unofficialApiEnabled: boolean;
+    /** 유튜브 탭의 콘솔에 남기는 로그 단계입니다. */
+    logLevel: LogLevel;
 }
 
 interface SettingsActions {
@@ -16,6 +20,8 @@ interface SettingsActions {
     removeKeyword: (id: string) => void;
     setEnabled: (enabled: boolean) => void;
     setRevealOnHover: (revealOnHover: boolean) => void;
+    setUnofficialApiEnabled: (unofficialApiEnabled: boolean) => void;
+    setLogLevel: (logLevel: LogLevel) => void;
 }
 
 /**
@@ -28,6 +34,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
             enabled: true,
             revealOnHover: false,
             keywords: [],
+            unofficialApiEnabled: true,
+            logLevel: "off",
             addKeyword: (text) =>
                 set((state) => ({
                     keywords: [
@@ -57,6 +65,9 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
                 })),
             setEnabled: (enabled) => set({ enabled }),
             setRevealOnHover: (revealOnHover) => set({ revealOnHover }),
+            setUnofficialApiEnabled: (unofficialApiEnabled) =>
+                set({ unofficialApiEnabled }),
+            setLogLevel: (logLevel) => set({ logLevel }),
         }),
         {
             name: "settings",
@@ -66,6 +77,8 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
                 enabled: state.enabled,
                 revealOnHover: state.revealOnHover,
                 keywords: state.keywords,
+                unofficialApiEnabled: state.unofficialApiEnabled,
+                logLevel: state.logLevel,
             }),
         },
     ),

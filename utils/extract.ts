@@ -1,3 +1,4 @@
+import { findHashtags } from "./match";
 import type { VideoInfo } from "./match";
 
 /** 영상 카드에서 읽은 결과입니다. */
@@ -63,9 +64,6 @@ const UPLOAD_TEXT_SELECTORS = [
  * 카드에 보이는 설명(요약) 요소의 선택자입니다. 기존 설명 조각과 새 영상 요약이 모두 대상이며, 한 카드에 여러 개일 수 있습니다.
  */
 const DESCRIPTION_SELECTOR = ".metadata-snippet-text, #description-text";
-
-/** 카드에 보이는 해시태그 텍스트를 찾는 정규식입니다. */
-const HASHTAG_PATTERN = /#[\p{L}\p{N}_]+/gu;
 
 const YOUTUBE_ORIGIN = "https://www.youtube.com";
 
@@ -242,8 +240,7 @@ export function extractCard(el: Element): ExtractedCard | null {
               ? "shorts"
               : "standard";
     const description = readDescription(el);
-    const hashtags =
-        `${title} ${description ?? ""}`.match(HASHTAG_PATTERN) ?? [];
+    const hashtags = findHashtags(`${title} ${description ?? ""}`);
 
     return {
         videoId,
@@ -254,6 +251,7 @@ export function extractCard(el: Element): ExtractedCard | null {
             description,
             channel: readChannel(el, kind),
             uploadText: readUploadText(el),
+            publishedAgeMs: null,
         },
     };
 }

@@ -70,16 +70,101 @@ export function videoCard({
 }
 
 /**
+ * 플레이어 API(/youtubei/v1/player) 응답 하나를 정하는 설정입니다. 영상 ID별로 주어, 카드에 없는 설명과 게시 시점을 흉내 냅니다.
+ */
+export interface PlayerAnswer {
+    /** 영상 설명입니다. 생략하면 빈 설명으로 응답합니다. */
+    description?: string;
+    /** 게시 시점 문자열입니다(예: "2026-12-20T10:00:00+09:00"). 생략하면 게시 시점 없이 응답합니다. */
+    publishDate?: string;
+    /** 지정하면 이 HTTP 상태 코드로 본문 "{}"을 응답합니다. */
+    httpStatus?: number;
+}
+
+/**
+ * 요청 본문에서 영상 ID를 꺼냅니다. 없으면 빈 문자열을 반환합니다.
+ * @returns 영상 ID입니다.
+ */
+function videoIdOf(payload: unknown): string {
+    if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "videoId" in payload &&
+        typeof payload.videoId === "string"
+    ) {
+        return payload.videoId;
+    }
+
+    return "";
+}
+
+/**
+ * 플레이어 API 요청에 보낼 응답 상태와 본문을 만듭니다. 설정이 없는 영상은 재생할 수 없는 영상으로 응답합니다.
+ * @returns 응답 상태 코드와 본문입니다.
+ */
+function playerReply(
+    videoId: string,
+    answer: PlayerAnswer | undefined,
+): { status: number; body: string } {
+    if (answer === undefined) {
+        return {
+            status: 200,
+            body: JSON.stringify({ playabilityStatus: { status: "ERROR" } }),
+        };
+    }
+
+    if (answer.httpStatus !== undefined) {
+        return { status: answer.httpStatus, body: "{}" };
+    }
+
+    return {
+        status: 200,
+        body: JSON.stringify({
+            playabilityStatus: { status: "UNPLAYABLE" },
+            videoDetails: {
+                videoId,
+                shortDescription: answer.description ?? "",
+            },
+            microformat: {
+                playerMicroformatRenderer: {
+                    publishDate: answer.publishDate,
+                    ownerProfileUrl: "http://www.youtube.com/@TestChannel",
+                },
+            },
+        }),
+    };
+}
+
+/**
  * 유튜브 주소로 가는 요청에 주어진 카드를 담은 고정 HTML을 응답하도록 등록합니다. 실제 유튜브에는 접속하지 않습니다.
+ * 플레이어 API 요청은 players에 적은 영상 ID별로 응답하며, 적지 않은 영상 ID는 재생할 수 없는 영상으로 응답합니다.
  */
 export async function routeYoutube(
     context: BrowserContext,
     cards: string[],
+    players: Record<string, PlayerAnswer> = {},
 ): Promise<void> {
     const body = `<!doctype html><html><body>${cards.join("")}</body></html>`;
-    await context.route("https://www.youtube.com/**", (route) =>
-        route.fulfill({ contentType: "text/html; charset=utf-8", body }),
-    );
+    await context.route("https://www.youtube.com/**", async (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname !== "/youtubei/v1/player") {
+            await route.fulfill({
+                contentType: "text/html; charset=utf-8",
+                body,
+            });
+            return;
+        }
+
+        const payload: unknown = route.request().postDataJSON();
+        const videoId = videoIdOf(payload);
+        const answer: PlayerAnswer | undefined = players[videoId];
+        const reply = playerReply(videoId, answer);
+        await route.fulfill({
+            status: reply.status,
+            contentType: "application/json",
+            body: reply.body,
+        });
+    });
 }
 
 /**

@@ -1,6 +1,6 @@
 # 구현 계획
 
-현재 진행 단계: 8단계 완료(사용자 승인됨, 2026-12-22). 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이며 F0·F1이 끝났다. 다음은 F2이고, F가 끝나면 9단계다. 4~7단계의 밀린 브라우저 검증도 8단계와 함께 2026-12-22에 했다.
+현재 진행 단계: 8단계 완료(사용자 승인됨, 2026-12-22). 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이며 F0~F2의 작업이 끝났다. F2는 사용자 승인을 기다리고, 승인되면 다음은 F3이다. F가 끝나면 9단계다. 4~7단계의 밀린 브라우저 검증도 8단계와 함께 2026-12-22에 했다.
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다.
 
@@ -24,7 +24,7 @@
 
 ## 미완료 (후속 작업 F, 9~11단계)
 
-F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진행 중: F0·F1 완료, 다음은 F2)
+F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진행 중: F0~F2 완료, F2는 사용자 승인 대기, 다음은 F3)
 
 - 현상: 8단계 브라우저 검증에서 해시태그가 설명에만 있는 영상이 검색의 일부 쇼츠, 홈의 일부 카드, 재생 화면 추천 목록에서 가려지지 않음.
 - 조사 결과(2026-12-22, Firefox, 검색어 `트릭컬`): 카드 35개(쇼츠 17개) 중 글자에 키워드가 없는 카드는 4개(일반 3, 쇼츠 1). 4개 모두 카드 HTML과 `ytInitialData` 카드 데이터에도 키워드가 없음. 영상 페이지(`/watch?v=ID`) 응답의 `shortDescription`에는 4개 모두 `#트릭컬`이 있음. 선택자 문제가 아니라 카드에 정보가 없음. 홈·추천 카드에 설명이 없는 것은 기존 조사와 같음([유튜브 DOM 조사](dom-research.md) 참고).
@@ -41,15 +41,18 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진�
 - 단계 (F1~F4는 각각 끝나면 멈추고 사용자 승인을 받음)
     - F0. 확장 컨텍스트 확인 (완료, 2026-12-23): 임시 확장의 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 5/5 성공. 일반 `fetch`로 충분함.
     - F1. Figma 시안 (완료·사용자 확정, 2026-12-23): `설정/실험실` 페이지, Slider 컴포넌트, `icon/science`. 9단계 항목까지 포함함. 명세는 [디자인](design.md) 실험실 절 참고.
-    - F2. 조회·판정 로직 (다음 작업, 시작 전 사용자 확인 필요)
-        - `utils/playerApi.ts`(신규): `utils/oembed.ts` 구조를 따름(ky, 영상 ID별 Promise 캐시, `unknown` 응답 검증). `fetchVideoDetails(videoId)`는 `{ description, channel, publishedAt } | null`을 반환함. 확정된 값은 동기로도 읽을 수 있게 해서, 다시 스캔할 때 가림이 풀렸다 걸리지 않게 함.
-        - 요청 규칙: `credentials: "omit"`, 동시 요청 12개 제한, 재시도 없음. 5회 연속 실패하면 5분 동안 요청을 멈추고, 그동안 건너뛴 ID는 캐시하지 않음. `clientVersion`은 상수로 둠(약 3년 전 버전 `2.20240101.00.00`도 동작함).
+    - F2. 조회·판정 로직 (구현·검증 완료, 2026-12-23. 커밋 전, 사용자 승인 대기. 결과와 한계는 [검증 현황](verification.md) F2 절 참고)
+        - `utils/playerApi.ts`(신규): `utils/oembed.ts` 구조를 따름(ky, 영상 ID별 캐시, `unknown` 응답 검증). `fetchVideoDetails(videoId)`는 `{ description, hashtags, channel, publishedAt } | null`을 반환하고 거부되지 않음. `readVideoDetails(videoId)`는 캐시를 동기로 읽어(실패·중지는 `null`, 아직 모르면 `undefined`), 다시 스캔할 때 가림이 풀렸다 걸리지 않게 함.
+        - 요청 규칙: `credentials: "omit"`, 동시 요청 12개 제한, 재시도 없음. 5회 연속 실패하면 5분 동안 요청을 멈추고, 그동안 건너뛴 ID는 캐시하지 않음. `clientVersion`은 상수로 둠(약 3년 전 버전 `2.20240101.00.00`도 동작함). `hl`은 보내지 않음.
+        - 응답 해석: `videoDetails` 없이 `status: "ERROR"`만 오면 볼 수 없는 영상으로 보고 `null`로 캐시하되 실패로 세지 않음. 그 밖의 비정상 응답과 모든 예외는 실패로 처리하고 `null`로 캐시함.
         - 진행 중이거나 예정된 라이브(`liveBroadcastDetails`에 `endTimestamp`가 없음)는 `publishedAt`을 null로 둠. 24시간 라이브는 게시일이 몇 년 전이라, 채우면 지금 가려지는 카드가 풀림.
-        - `utils/match.ts`: `VideoInfo`에 `publishedAgeMs`를 추가하고 `parseAge` 결과가 없을 때만 씀. `applyDetails(info, details)`는 설명을 이어 붙이고 채널·게시 시각은 빈 값만 채움. `needsDetails(info, keywords)`는 조회가 판정을 바꿀 수 있는 카드만 고름. `needsDetails`는 사용자가 직접 작성함(`TODO(human)`).
-        - `utils/settings.ts`, `utils/types.ts`: `unofficialApiEnabled`(기본 true), `logLevel`(`"off" | "error" | "info" | "debug"`, 기본 `"off"`)과 setter 추가. persist 기본 병합이 새 필드를 채우므로 version은 1을 유지함. 저장할 필드를 나열하는 `partialize`에도 두 필드를 추가해야 저장됨.
+        - `utils/match.ts`: `VideoInfo.publishedAgeMs`는 `parseAge` 결과가 없을 때만 씀. `applyDetails(info, details)`는 설명과 해시태그를 이어 붙이고 채널·게시 시각은 빈 값만 채움. 설명 본문은 단어 단위로 매칭함([기능 요구사항](requirements.md) 참고).
+        - `needsDetails(info, keywords)`: 키워드마다 "조회 뒤에 가릴 수 있음"과 "조회 결과와 상관없이 가림"을 구해, 둘의 결론이 다를 때만 조회함. 채널을 모르는 카드에 화이트리스트가 서로 다른 키워드가 함께 걸리면 필요 없는 조회를 할 수 있으나 판정은 틀리지 않음.
+        - `utils/settings.ts`, `utils/types.ts`: `unofficialApiEnabled`(기본 true), `logLevel`(`"off" | "error" | "info" | "debug"`, 기본 `"off"`)과 setter 추가. `partialize`에도 두 필드를 추가함. persist 기본 병합이 새 필드를 채우므로 version은 1을 유지함.
         - `utils/logger.ts`(신규): 단계별 콘솔 출력. 정보 로그는 영상당 한 번만 남김. Chrome 콘솔은 `console.debug`를 기본으로 숨기므로 디버그 단계도 `console.log`를 씀.
-        - `entrypoints/content.ts` `judgeCard`: 카드 정보로 먼저 판정하고, 전체 켜기와 토글이 켜져 있고 `needsDetails`이면 조회해 합친 정보로 다시 판정함. 응답 시점에 카드의 영상 ID, 토글, 키워드를 다시 확인함. 조회에 실패하거나 토글이 꺼져 있으면 기존 oEmbed 흐름을 그대로 씀. 누적 기록(`reportHidden`)은 확정된 가림만 함.
-        - 테스트: `utils/match.test.ts`, `utils/playerApi.test.ts`(응답 검증, 캐시, 동시 요청 제한, 중지와 재개, 라이브), `e2e/fixtures.ts`의 player 응답 헬퍼, `e2e/content.spec.ts`(설명에만 키워드가 있는 추천·쇼츠 카드가 가려짐, 응답 실패 시 제목 판정 유지, 기간 7일에서 오래된 쇼츠는 안 가려짐).
+        - `entrypoints/content.ts`: `judgeCard`는 조회한 값이 있으면 합쳐서 바로 확정하고, 없으면 카드 글자로 임시 판정한 뒤 `needsDetails`일 때만 조회함. 응답이 오면 카드가 페이지에 있을 때만 `processCard`를 다시 실행해 카드의 영상 ID, 토글, 키워드를 새로 읽음. 조회에 실패하거나 토글이 꺼져 있으면 `judgeByCard`(기존 oEmbed 흐름)를 씀. 누적 기록(`reportHidden`)은 확정된 가림만 함.
+        - 기존 버그 수정(사용자 결정): `onFinishHydration`이 설정이 바뀔 때마다 호출되어 `start()`가 다시 실행되고 구독과 감시자가 쌓이던 문제. 첫 호출 때 해제함.
+        - 테스트: `utils/match.test.ts`, `utils/playerApi.test.ts`, `utils/logger.test.ts`, `e2e/fixtures.ts`의 player 응답 헬퍼(`routeYoutube`의 `players` 인자), `e2e/content.spec.ts`(설명에만 키워드가 있는 추천·쇼츠 카드가 가려짐, 응답이 실패해도 제목 판정 유지, 기간 7일에서 오래된 쇼츠는 안 가려짐).
     - F3. 실험실 화면
         - `components/Slider.tsx`(신규): 네이티브 `input[type=range]`, 단계 라벨, `aria-valuetext`.
         - `entrypoints/options/pages/ExperimentalPage.tsx`: `DisplayPage.tsx`의 행 구조와 `Toggle`을 재사용함. 비공식 API 토글과 로그 슬라이더만 구현하고, Data API 행은 9단계에서 구현함.

@@ -32,3 +32,12 @@ export interface Keyword {
      */
     channels: string[];
 }
+
+/**
+ * 콘솔 로그 단계입니다. 뒤 단계는 앞 단계의 로그를 포함합니다.
+ * - "off": 로그를 남기지 않습니다.
+ * - "error": 조회 실패와 요청 중지를 남깁니다.
+ * - "info": 설명 때문에 가린 영상의 ID와 키워드까지 남깁니다.
+ * - "debug": 모든 조회 결과까지 남깁니다.
+ */
+export type LogLevel = "off" | "error" | "info" | "debug";

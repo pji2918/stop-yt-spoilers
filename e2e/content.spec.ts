@@ -1,9 +1,17 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 
-import { test, expect, addKeyword, routeYoutube, videoCard } from "./fixtures";
+import {
+    test,
+    expect,
+    addKeyword,
+    routeYoutube,
+    videoCard,
+    type PlayerAnswer,
+} from "./fixtures";
 
 const WATCH_URL = "https://www.youtube.com/watch?v=current";
 const CHANNEL_VIDEOS_URL = "https://www.youtube.com/@LCK/videos";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface LockupOptions {
     /** 썸네일과 제목 링크의 주소입니다. HTML에서 &는 &amp;로 씁니다. */
@@ -73,6 +81,7 @@ async function addLckWithSevenDayPeriod(
 /**
  * 주어진 카드로 유튜브 주소의 페이지를 열고, 가림 카드 수가 기대값이 될 때까지 기다립니다.
  * 가려지는 카드를 기대값에 포함해 두면, 스캔이 끝난 뒤에 안 가려진 카드를 검사할 수 있습니다.
+ * players는 플레이어 API 응답을 영상 ID별로 정합니다. 생략하면 모든 영상이 재생할 수 없는 영상으로 응답합니다.
  * @returns 유튜브 페이지입니다.
  */
 async function openYoutube(
@@ -80,8 +89,9 @@ async function openYoutube(
     url: string,
     cards: string[],
     hiddenCardCount: number,
+    players: Record<string, PlayerAnswer> = {},
 ): Promise<Page> {
-    await routeYoutube(context, cards);
+    await routeYoutube(context, cards, players);
     const page = await context.newPage();
     await page.goto(url);
     await expect(page.locator("[data-syspoiler]")).toHaveCount(hiddenCardCount);
@@ -111,6 +121,18 @@ function searchCard(id: string, title: string, summary: string): string {
             <div id="expandable-metadata"><ytd-expandable-metadata-renderer>${summary}</ytd-expandable-metadata-renderer></div>
         </div>
     </ytd-video-renderer>`;
+}
+
+/**
+ * 쇼츠 카드 HTML을 만듭니다. 업로드 시점 없이 조회수만 있는 실제 쇼츠 카드 구조입니다.
+ * @returns 카드 HTML 문자열입니다.
+ */
+function shortsCard(id: string, title: string): string {
+    return `<ytm-shorts-lockup-view-model-v2>
+        <a href="/shorts/${id}"><yt-thumbnail-view-model><img alt=""></yt-thumbnail-view-model></a>
+        <h3><a href="/shorts/${id}">${title}</a></h3>
+        <div class="shortsLockupViewModelHostMetadataSubhead">조회수 1만회</div>
+    </ytm-shorts-lockup-view-model-v2>`;
 }
 
 test("시청 추천에서 제목에 키워드가 있는 영상만 가림", async ({
@@ -311,4 +333,116 @@ test("검색 카드의 새 영상 요약에만 있는 키워드도 가리고, �
         "filter",
         "none",
     );
+});
+
+test("시청 추천 카드는 재생 설명에 있는 해시태그로 키워드를 찾아 가리고, 맞지 않는 카드는 가리지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [
+            lockupCard({
+                href: "/watch?v=vlog",
+                title: "오늘의 브이로그",
+                channel: "Vlogger",
+                age: "1일 전",
+                views: "1만",
+            }),
+            lockupCard({
+                href: "/watch?v=food",
+                title: "오늘의 먹방",
+                channel: "Vlogger",
+                age: "1일 전",
+                views: "1만",
+            }),
+        ],
+        1,
+        {
+            vlog: { description: "오늘 경기 #LCK" },
+            food: { description: "맛집 탐방" },
+        },
+    );
+
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(1);
+    await expect(hiddenCard(page, "오늘의 먹방")).toHaveCount(0);
+});
+
+test("쇼츠 카드는 재생 설명에만 있는 키워드로도 가리고, 맞지 않는 카드는 가리지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [
+            shortsCard("short-vlog", "오늘의 브이로그"),
+            shortsCard("short-food", "오늘의 먹방"),
+        ],
+        1,
+        {
+            "short-vlog": { description: "오늘 경기 LCK 요약" },
+            "short-food": { description: "맛집 탐방" },
+        },
+    );
+
+    await expect(hiddenCard(page, "오늘의 브이로그")).toHaveCount(1);
+    await expect(hiddenCard(page, "오늘의 먹방")).toHaveCount(0);
+});
+
+test("쇼츠 카드는 게시 시점으로 기간을 판정해 7일 밖의 영상은 가리지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await addLckWithSevenDayPeriod(context, extensionId);
+    const now = Date.now();
+    // 처음에는 두 카드가 모두 가려지고, 응답을 받은 뒤에야 개수가 1이 됨
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [
+            shortsCard("new-short", "LCK 최신 쇼츠"),
+            shortsCard("old-short", "LCK 지난 쇼츠"),
+        ],
+        1,
+        {
+            "new-short": {
+                publishDate: new Date(now - DAY_MS).toISOString(),
+            },
+            "old-short": {
+                publishDate: new Date(now - 60 * DAY_MS).toISOString(),
+            },
+        },
+    );
+
+    await expect(hiddenCard(page, "LCK 최신 쇼츠")).toHaveCount(1);
+    await expect(hiddenCard(page, "LCK 지난 쇼츠")).toHaveCount(0);
+});
+
+test("플레이어 응답이 실패해도 게시 시점을 모르는 쇼츠 카드는 가려진 상태를 유지함", async ({
+    context,
+    extensionId,
+}) => {
+    await addLckWithSevenDayPeriod(context, extensionId);
+    const failed = context.waitForEvent(
+        "response",
+        (response) =>
+            response.url().includes("/youtubei/v1/player") &&
+            response.status() === 500,
+    );
+    const page = await openYoutube(
+        context,
+        WATCH_URL,
+        [shortsCard("error-short", "LCK 쇼츠")],
+        1,
+        { "error-short": { httpStatus: 500 } },
+    );
+
+    await failed;
+    // 확장 프로그램이 응답을 처리할 시간을 줌
+    await page.waitForTimeout(100);
+    await expect(hiddenCard(page, "LCK 쇼츠")).toHaveCount(1);
 });
