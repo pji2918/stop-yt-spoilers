@@ -3,11 +3,19 @@ import downSvg from "../assets/icons/down.svg?raw";
 import infoSvg from "../assets/icons/info.svg?raw";
 import listSvg from "../assets/icons/list.svg?raw";
 import menuSvg from "../assets/icons/menu.svg?raw";
+import scienceSvg from "../assets/icons/science.svg?raw";
 import upSvg from "../assets/icons/up.svg?raw";
 import visibilitySvg from "../assets/icons/visibility.svg?raw";
 
 export type IconName =
-    "menu" | "list" | "visibility" | "info" | "down" | "up" | "close";
+    | "menu"
+    | "list"
+    | "visibility"
+    | "science"
+    | "info"
+    | "down"
+    | "up"
+    | "close";
 
 /** SVG 원문을 CSS mask-image에 쓸 수 있는 url() 값으로 바꿉니다. */
 function toMaskImage(svg: string): string {
@@ -18,6 +26,7 @@ const maskImages: Record<IconName, string> = {
     menu: toMaskImage(menuSvg),
     list: toMaskImage(listSvg),
     visibility: toMaskImage(visibilitySvg),
+    science: toMaskImage(scienceSvg),
     info: toMaskImage(infoSvg),
     down: toMaskImage(downSvg),
     up: toMaskImage(upSvg),

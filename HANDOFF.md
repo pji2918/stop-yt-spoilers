@@ -2,13 +2,14 @@
 
 ## 현재 상태
 
-- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이다. F0(확장 컨텍스트 확인), F1(실험실 시안), F2(조회·판정 로직)의 작업은 끝났고, F2는 사용자 승인을 기다린다. 승인되면 다음은 F3(실험실 화면)이다. F가 끝나면 9단계(실험실 Data API)로 간다.
+- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이다. F0(확장 컨텍스트 확인), F1(실험실 시안), F2(조회·판정 로직)는 완료됐고, F2는 사용자가 2026-12-23에 승인했다(커밋 fa9518e). F3(실험실 화면)은 구현과 검증이 끝나 사용자 승인을 기다린다. 승인되면 다음은 F4(검증·문서)다. F가 끝나면 9단계(실험실 Data API)로 간다.
 - 후속 작업 F 현황(2026-12-23). 결정과 단계별 계획은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
     - 방법: 유튜브 내부 API(`POST /youtubei/v1/player`)로 카드에 없는 설명, 게시 시각, 채널 핸들을 읽는다. API 키와 로그인 쿠키가 필요 없다. 측정값은 [유튜브 DOM 조사](docs/handoff/dom-research.md) 2026-12-23 절에 있다.
     - F0 완료: 확장 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 모두 성공했다. 우회 코드는 필요 없다.
     - F1 완료(사용자 확정, 2026-12-23): 실험실 시안을 Figma `설정/실험실` 페이지에 추가했고 사용자가 문구와 링크를 고쳐 확정했다. 9단계의 Data API 항목까지 포함한다. 명세는 [디자인](docs/handoff/design.md) 실험실 절에 있다.
-    - F2 구현·검증 완료(2026-12-23, 커밋 전, 사용자 승인 대기): `utils/playerApi.ts`와 `utils/logger.ts`를 새로 만들고 `utils/{types,settings,match,extract}.ts`와 `entrypoints/content.ts`를 고쳤다. 카드 글자에 키워드가 없어도 영상 설명에 있으면 가린다. 비공식 API 토글과 로그 단계는 저장소에만 있고, 바꾸는 화면은 F3에서 만든다. 검증 결과와 받아들인 한계는 [검증 현황](docs/handoff/verification.md) F2 절에 있다.
+    - F2 완료·사용자 승인됨(2026-12-23, 커밋 fa9518e): `utils/playerApi.ts`와 `utils/logger.ts`를 새로 만들고 `utils/{types,settings,match,extract}.ts`와 `entrypoints/content.ts`를 고쳤다. 카드 글자에 키워드가 없어도 영상 설명에 있으면 가린다. 비공식 API 토글과 로그 단계를 바꾸는 화면은 F3에서 만들었다. 검증 결과와 받아들인 한계는 [검증 현황](docs/handoff/verification.md) F2 절에 있다.
     - F2에서 추가로 정한 것: 설명 본문은 단어 단위로 매칭한다(사용자 결정, [기능 요구사항](docs/handoff/requirements.md) 참고). 요청에 `hl`을 넣지 않는다. 설정이 바뀔 때마다 content script의 `start()`가 다시 실행되던 기존 버그를 함께 고쳤다(사용자 결정).
+    - F3 구현·검증 완료(2026-12-23, 커밋 전, 사용자 승인 대기): 실험실 화면에 "비공식 API 사용" 토글과 "콘솔 로그" 4단계 슬라이더를 넣었다. `components/Slider.tsx`와 `assets/icons/science.svg`를 새로 만들고 `components/Icon.tsx`, `entrypoints/options/Drawer.tsx`, `entrypoints/options/pages/{ExperimentalPage,DisplayPage}.tsx`를 고쳤다. 사용자 결정: 콘솔 로그 설명은 Figma 문구를 쓴다, 행의 제목과 설명 간격은 실험실과 표시 설정 모두 4px로 한다, 슬라이더 아래 단계 글자도 눌리게 한다. 검증 결과와 한계는 [검증 현황](docs/handoff/verification.md) F3 절에 있다.
 - 6단계(차단 개수) 완료: 커밋 0097a02 "feat: add blocked video count". 현재 탭 개수는 content가 응답하고, 누적은 background.ts가 기록한다.
 - 4단계(content script, 일반 영상 카드) 완료: 커밋 6f7e92b "feat: add card hiding". 설명 검사 변경은 커밋 53b6b6f.
 - 5단계(쇼츠 카드) 완료. 커밋 3bf4911 "feat: add shorts blocking".
@@ -19,7 +20,7 @@
     - 키워드 행 패딩 `px-5 py-4`→`p-5`(행 높이가 시안보다 8px 크다), 행에 `justify-center` 추가, 화살표 버튼에 `flex justify-center items-center` 적용.
     - 채널 칩 수정 버튼 `px-2`, X 버튼 `px-2`.
     - `Drawer.tsx` 접힘 패딩 `px-[22px]`→`px-5.5`(값은 같다).
-- 7c단계(표시 설정·정보·실험실) 완료·사용자 승인됨(2026-12-21, 커밋 7d99ab6): `entrypoints/options/pages/DisplayPage.tsx`에 "마우스를 올려서 보기" 토글을 두고 `revealOnHover` 스토어에 연결했다. `AboutPage.tsx`는 이름·버전(`browser.runtime.getManifest().version`, manifest 런타임 값)·설명("키워드로 스포일러 영상을 가립니다.")·GitHub 링크(https://github.com/pji2918/stop-yt-spoilers, 새 탭)·라이선스 MIT·Google 무관 안내 행을 Figma 시안(4:85, 노드 38:371)대로 구현했다. `ExperimentalPage`는 제목·설명만 둔다(비공식 API 토글과 로그 슬라이더는 F3, Data API 토글과 API 키는 9단계에서 구현한다). 브라우저 확인은 8단계와 함께 2026-12-22에 했다(검증 현황 참고).
+- 7c단계(표시 설정·정보·실험실) 완료·사용자 승인됨(2026-12-21, 커밋 7d99ab6): `entrypoints/options/pages/DisplayPage.tsx`에 "마우스를 올려서 보기" 토글을 두고 `revealOnHover` 스토어에 연결했다. `AboutPage.tsx`는 이름·버전(`browser.runtime.getManifest().version`, manifest 런타임 값)·설명("키워드로 스포일러 영상을 가립니다.")·GitHub 링크(https://github.com/pji2918/stop-yt-spoilers, 새 탭)·라이선스 MIT·Google 무관 안내 행을 Figma 시안(4:85, 노드 38:371)대로 구현했다. `ExperimentalPage`는 이 단계에서 제목·설명만 뒀다(비공식 API 토글과 로그 슬라이더는 F3에서 추가했고, Data API 토글과 API 키는 9단계에서 구현한다). 브라우저 확인은 8단계와 함께 2026-12-22에 했다(검증 현황 참고).
     - 7c 후속(2026-12-21, 사용자 승인됨): `components/Toggle.tsx`의 노브를 `absolute` 배치에서 flexbox로 바꿨다. 전환 애니메이션은 없으며, 넣게 되면 `translate` 방식으로 재검토한다. 노브 여백은 8단계에서 좌우 2px, 상하 3px로 정했다(아래 8단계 참고).
 - 8단계(팝업 4상태) 완료·사용자 승인됨(2026-12-22). 커밋 482743a "feat: complete popup and fix card detection". 최초 구현은 `wip:` 커밋 9209ab7이다.
     - 구현물: `utils/popupState.ts`(+`utils/popupState.test.ts`, 상태 우선순위는 유튜브 아님 > 키워드 0개 > 기본), `utils/useTabCount.ts`(활성 탭 content에 `stats/tab-count`를 보내고, 응답이 없으면 null로 보아 "유튜브 페이지가 아닙니다."로 처리한다. tabs 권한은 추가하지 않았다), `utils/useTotalCount.ts`(`readTotalCount` + `watchStorage(STATS_KEY)`로 누적을 실시간 반영), `entrypoints/popup/{index.html,style.css,App.tsx}` 교체(헤더 토글, 개수 영역 h-43 고정, 호버 토글 행, 설정 열기 버튼은 `openOptionsPage` 호출 후 `window.close`).
@@ -32,25 +33,25 @@
     - 메타데이터 줄 클래스가 바뀌어 업로드 시점을 못 읽고, 못 읽는 카드가 전부 가려지던 문제. `utils/extract.ts`에 새 클래스와 태그를 추가했다.
     - 일반 영상 링크의 `list=RD`를 믹스로 오인해 누락하던 문제. 이제 재생목록 묶음 썸네일이 있을 때만 믹스로 본다.
     - 검색 카드의 새 영상 요약(`#description-text`)을 읽지 않던 문제. 읽고 블러한다.
-- 실험실 탭 아이콘은 F1 시안에서 플라스크(Figma `icon/science` 46:340)로 정했다. 코드는 아직 임시로 "실" 글자를 쓰며, F3에서 바꾼다.
+- 실험실 탭 아이콘은 F1 시안에서 플라스크(Figma `icon/science` 46:340)로 정했다. F3에서 임시 글자 "실"을 이 아이콘으로 바꿨다.
 - 정적 검증(2026-12-21, 7c 구현 후, Toggle flexbox 수정 후 재검증): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했다.
 - 디자인 확정. Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, 첫 페이지 `설정/차단목록` = 0:1)
 - E2E는 Playwright로 실행한다. 확장 E2E는 Chromium 영구 컨텍스트로 `.output/chrome-mv3`를 로드한다(`e2e/fixtures.ts`, `e2e/options-icons.spec.ts`). Firefox 확장은 Playwright로 올릴 수 없어 확장 테스트에 쓰지 않는다. 이 환경에서는 Chromium 기동에 샌드박스 해제가 필요했다. 실행 예: `pnpm build` 후 `pnpm exec playwright test e2e/options-icons.spec.ts --project=chromium`. `playwright.config.ts`의 firefox 프로젝트는 주석 처리되어 있어 chromium만 실행된다. 템플릿 `e2e/example.spec.ts`는 사용자가 직접 삭제한다(11단계).
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~8단계와 F0~F2 완료(F2는 승인 대기), 다음은 F3, 그 뒤 F4와 9단계
+- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~8단계와 F0~F3 완료(F3은 승인 대기), 다음은 F4, 그 뒤 9단계
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기, 2026-12-22 추가 조사, 2026-12-23 내부 API 조사 포함
-- [검증 현황](docs/handoff/verification.md) — F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
+- [검증 현황](docs/handoff/verification.md) — F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
 - [Data API 사전 확인](docs/handoff/api-notes.md) — 9단계 전에만 읽음
 
 ## 다음 단계
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 다음은 F3(실험실 화면)다. F2의 사용자 승인을 받은 뒤 시작한다. 대상 파일, 동작, 테스트는 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
-- 이어서 F4(검증·문서)를 한다. F3과 F4는 각각 끝나면 멈추고 사용자 승인을 받는다.
+- 다음은 F4(검증·문서)다. F3의 사용자 승인을 받은 뒤 시작한다. 할 일은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
+- F4가 끝나면 멈추고 사용자 승인을 받는다.
 - 그 뒤 9단계(Data API)다. 사용자 결정으로 원래대로 진행하되, 비공식 API를 먼저 쓰고 실패할 때 Data API를 쓴다. 시작할 때 다시 정할 항목은 [구현 계획](docs/handoff/plan.md) 9단계에 있다.
 - 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.

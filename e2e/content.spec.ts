@@ -79,6 +79,22 @@ async function addLckWithSevenDayPeriod(
 }
 
 /**
+ * 실험실 화면을 새 탭으로 열고 제목이 보일 때까지 기다립니다.
+ * @returns 실험실 화면 페이지입니다.
+ */
+async function openExperimental(
+    context: BrowserContext,
+    extensionId: string,
+): Promise<Page> {
+    const page = await context.newPage();
+    await page.goto(
+        `chrome-extension://${extensionId}/options.html#/experimental`,
+    );
+    await expect(page.getByRole("heading", { name: "실험실" })).toBeVisible();
+    return page;
+}
+
+/**
  * 주어진 카드로 유튜브 주소의 페이지를 열고, 가림 카드 수가 기대값이 될 때까지 기다립니다.
  * 가려지는 카드를 기대값에 포함해 두면, 스캔이 끝난 뒤에 안 가려진 카드를 검사할 수 있습니다.
  * players는 플레이어 API 응답을 영상 ID별로 정합니다. 생략하면 모든 영상이 재생할 수 없는 영상으로 응답합니다.
@@ -445,4 +461,141 @@ test("플레이어 응답이 실패해도 게시 시점을 모르는 쇼츠 카�
     // 확장 프로그램이 응답을 처리할 시간을 줌
     await page.waitForTimeout(100);
     await expect(hiddenCard(page, "LCK 쇼츠")).toHaveCount(1);
+});
+
+test("비공식 API 사용을 끄면 조회하지 않아 설명에만 키워드가 있는 카드는 가리지 않고, 다시 켜면 열려 있던 탭에서 가림", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    const labPage = await openExperimental(context, extensionId);
+    const apiSwitch = labPage.getByRole("switch", { name: "비공식 API 사용" });
+    await apiSwitch.click();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+
+    // 저장된 뒤에 유튜브를 열도록 다시 불러와 확인
+    await labPage.reload();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+
+    const playerRequests: string[] = [];
+    context.on("request", (request) => {
+        if (request.url().includes("/youtubei/v1/player")) {
+            playerRequests.push(request.url());
+        }
+    });
+    const youtubePage = await openYoutube(
+        context,
+        WATCH_URL,
+        [
+            lockupCard({
+                href: "/watch?v=lck",
+                title: "LCK 하이라이트",
+                channel: "LCK",
+                age: "2일 전",
+                views: "5.4만",
+            }),
+            lockupCard({
+                href: "/watch?v=vlog",
+                title: "오늘의 브이로그",
+                channel: "Vlogger",
+                age: "1일 전",
+                views: "1만",
+            }),
+        ],
+        1,
+        { vlog: { description: "오늘 경기 #LCK" } },
+    );
+    await expect(hiddenCard(youtubePage, "LCK 하이라이트")).toHaveCount(1);
+    await expect(hiddenCard(youtubePage, "오늘의 브이로그")).toHaveCount(0);
+
+    // 잘못 보낸 요청이 나타날 시간을 줌
+    await youtubePage.waitForTimeout(100);
+    expect(playerRequests).toHaveLength(0);
+
+    await labPage.bringToFront();
+    await apiSwitch.click();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "true");
+
+    await youtubePage.bringToFront();
+    await expect(hiddenCard(youtubePage, "오늘의 브이로그")).toHaveCount(1);
+    expect(playerRequests.length).toBeGreaterThan(0);
+});
+
+test("콘솔 로그가 꺼져 있으면 유튜브 탭 콘솔에 아무것도 남기지 않고, 정보면 가린 이유만, 디버그면 조회 결과까지 남김", async ({
+    context,
+    extensionId,
+}) => {
+    await addKeyword(context, extensionId, "LCK");
+    const logs: string[] = [];
+    context.on("console", (message) => {
+        if (message.text().includes("[Stop YT Spoilers]")) {
+            logs.push(message.text());
+        }
+    });
+    const cards = [
+        lockupCard({
+            href: "/watch?v=vlog",
+            title: "오늘의 브이로그",
+            channel: "Vlogger",
+            age: "1일 전",
+            views: "1만",
+        }),
+    ];
+    const players: Record<string, PlayerAnswer> = {
+        vlog: { description: "오늘 경기 #LCK" },
+    };
+
+    const youtubePage = await openYoutube(
+        context,
+        WATCH_URL,
+        cards,
+        1,
+        players,
+    );
+    // 카드는 조회가 끝난 뒤에 가려지므로, 가려진 시점에 로그가 없어야 함
+    expect(logs).toHaveLength(0);
+    await youtubePage.close();
+
+    const labPage = await openExperimental(context, extensionId);
+    const slider = labPage.getByRole("slider", { name: "콘솔 로그" });
+    await slider.press("ArrowRight");
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "정보");
+
+    await labPage.reload();
+    await expect(slider).toHaveAttribute("aria-valuetext", "정보");
+
+    const infoPage = await openYoutube(context, WATCH_URL, cards, 1, players);
+    await expect
+        .poll(() =>
+            logs.some((log) =>
+                log.includes("설명 때문에 가린 영상: vlog (키워드: LCK)"),
+            ),
+        )
+        .toBe(true);
+    expect(logs.some((log) => log.includes("영상 정보 조회 결과"))).toBe(false);
+    await infoPage.close();
+    // 다음 검사가 이전 로그로 통과하지 않도록 비움
+    logs.length = 0;
+
+    await labPage.bringToFront();
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", "디버그");
+
+    await labPage.reload();
+    await expect(slider).toHaveAttribute("aria-valuetext", "디버그");
+
+    await openYoutube(context, WATCH_URL, cards, 1, players);
+    await expect
+        .poll(() =>
+            logs.some((log) => log.includes("영상 정보 조회 결과: vlog")),
+        )
+        .toBe(true);
+    await expect
+        .poll(() =>
+            logs.some((log) =>
+                log.includes("설명 때문에 가린 영상: vlog (키워드: LCK)"),
+            ),
+        )
+        .toBe(true);
 });

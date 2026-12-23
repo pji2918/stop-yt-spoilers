@@ -1,6 +1,6 @@
 # 구현 계획
 
-현재 진행 단계: 8단계 완료(사용자 승인됨, 2026-12-22). 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이며 F0~F2의 작업이 끝났다. F2는 사용자 승인을 기다리고, 승인되면 다음은 F3이다. F가 끝나면 9단계다. 4~7단계의 밀린 브라우저 검증도 8단계와 함께 2026-12-22에 했다.
+현재 진행 단계: 8단계 완료(사용자 승인됨, 2026-12-22). 지금은 후속 작업 F(해시태그·설명 감지)를 진행 중이며 F0~F3의 작업이 끝났다. F2는 승인됐고(커밋 fa9518e), F3은 사용자 승인을 기다린다. 승인되면 다음은 F4다. F가 끝나면 9단계다. 4~7단계의 밀린 브라우저 검증도 8단계와 함께 2026-12-22에 했다.
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다.
 
@@ -14,7 +14,7 @@
 7. 설정 페이지 (7a·7b·7c 완료·사용자 승인됨, 2026-12-21. 7단계 종료). 기존 entrypoints/options 템플릿 교체(탭에서 열기, manifest.type 메타 제거), react-router HashRouter, Tailwind 토큰, components/. 입력 검증(중복 키워드, 핸들 형식)은 여기서 처리.
    7a. 설정 페이지 기반 (완료, 커밋 4b2db98): 토큰(`assets/theme.css`), 공용 컴포넌트(`components/`), 서랍, HashRouter, 빈 페이지 틀. 옵션 페이지는 탭에서 열림.
    7b. 차단 목록 화면 (완료·사용자 승인됨, 2026-12-21, 커밋 09b4c26): validation·summary 순수 함수와 vitest, KeywordRow·KeywordSettings·BlocklistPage. 결정: 키워드 중복은 `normalizeText`(대소문자·띄어쓰기 무시)로 비교하고 공백만 입력은 오류 없이 무시, 핸들은 `@`+공백 없는 1자 이상(중복은 대소문자 무시), 기간은 1 이상 정수만 즉시 저장(비우면 null, 숫자 없으면 단위 비활성, 기본 단위 일), 펼침은 항목별 독립·비영속, 목록은 추가 순서. 후속으로 (a) 키워드 행 전체 클릭 펼침 토글(삭제 확인 중 비활성, hover `hover:bg-line/30`, `select-none`, 삭제 버튼 `stopPropagation`), (b) 채널 화이트리스트 칩 이름 클릭 인라인 수정(`ChannelChip`의 `onEdit?`, 상태는 `KeywordSettings`), (c) 새 ESLint 룰 대응(`FormEvent`→`SubmitEvent`, `webkitMaskImage` 폴백 제거, `content.ts`의 `no-misused-promises` disable 주석)을 했다. 사용자가 디자인을 일부 직접 조정(행 패딩 p-5 등)했으며 Figma 시안과 다르다. 브라우저 확인은 8단계와 함께 2026-12-22에 했다(검증 현황 참고). 자세한 내용은 HANDOFF 참고.
-   7c. 표시 설정·정보·실험실 화면 (완료·사용자 승인됨, 2026-12-21, 커밋 7d99ab6): DisplayPage.tsx("마우스를 올려서 보기" 토글, `revealOnHover` 스토어 연결), AboutPage.tsx(이름·버전은 `browser.runtime.getManifest().version`, 설명, GitHub 링크 https://github.com/pji2918/stop-yt-spoilers 새 탭, 라이선스 MIT, Google 무관 안내 행). 결정: 안내 행은 Figma 시안(4:85)대로 포함, 설명 문구는 시안 문구 사용. ExperimentalPage는 제목·설명만 유지(비공식 API 토글과 로그 슬라이더는 F3, Data API 토글과 API 키는 9단계). 정적 검증(compile·lint·fmt:check·build, test 54/54) 통과. 브라우저 확인은 8단계와 함께 2026-12-22에 했다(검증 현황 참고). 후속: `components/Toggle.tsx`의 노브를 `absolute`에서 flexbox(버튼 `flex items-center p-0.5`, `checked`에 따라 `justify-end`/`justify-start`, 노브 `size-4`)로 바꿨다. 사용자 제안. 전환 애니메이션은 없음. 노브 여백은 8단계에서 좌우 2px, 상하 3px로 정했다.
+   7c. 표시 설정·정보·실험실 화면 (완료·사용자 승인됨, 2026-12-21, 커밋 7d99ab6): DisplayPage.tsx("마우스를 올려서 보기" 토글, `revealOnHover` 스토어 연결), AboutPage.tsx(이름·버전은 `browser.runtime.getManifest().version`, 설명, GitHub 링크 https://github.com/pji2918/stop-yt-spoilers 새 탭, 라이선스 MIT, Google 무관 안내 행). 결정: 안내 행은 Figma 시안(4:85)대로 포함, 설명 문구는 시안 문구 사용. ExperimentalPage는 제목·설명만 유지(비공식 API 토글과 로그 슬라이더는 F3에서 추가함, Data API 토글과 API 키는 9단계). 정적 검증(compile·lint·fmt:check·build, test 54/54) 통과. 브라우저 확인은 8단계와 함께 2026-12-22에 했다(검증 현황 참고). 후속: `components/Toggle.tsx`의 노브를 `absolute`에서 flexbox(버튼 `flex items-center p-0.5`, `checked`에 따라 `justify-end`/`justify-start`, 노브 `size-4`)로 바꿨다. 사용자 제안. 전환 애니메이션은 없음. 노브 여백은 8단계에서 좌우 2px, 상하 3px로 정했다.
 8. 팝업 4상태 (완료·사용자 승인됨, 2026-12-22. 커밋 482743a, 최초 구현은 `wip:` 커밋 9209ab7)
     - 구현물: `utils/popupState.ts`(+`utils/popupState.test.ts`, 우선순위 유튜브 아님 > 키워드 0개 > 기본), `utils/useTabCount.ts`(활성 탭 content에 `stats/tab-count` 전송, 응답 실패는 null로 보아 유튜브 아님 처리, tabs 권한 추가 없음), `utils/useTotalCount.ts`(`readTotalCount` + `watchStorage(STATS_KEY)`), `entrypoints/popup/{index.html,style.css,App.tsx}` 교체(헤더 토글, 개수 영역 h-43 고정, 호버 토글 행, 설정 열기는 `openOptionsPage` 후 `window.close`).
     - 결정: 상태 우선순위는 유튜브 아님이 키워드 0개보다 먼저다. 전체 토글은 유튜브 페이지이면서 키워드 0개인 상태(`noKeywords`)에서만 비활성이다. 개수는 팝업이 열려 있는 동안 1초 간격으로 다시 조회한다(`utils/useTabCount.ts`, 이전 조회가 끝난 뒤 다음을 예약. 사용자 결정). 누적은 저장소 변경을 감시해 실시간 반영한다.
@@ -24,7 +24,7 @@
 
 ## 미완료 (후속 작업 F, 9~11단계)
 
-F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진행 중: F0~F2 완료, F2는 사용자 승인 대기, 다음은 F3)
+F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진행 중: F0~F3 완료, F3은 사용자 승인 대기, 다음은 F4)
 
 - 현상: 8단계 브라우저 검증에서 해시태그가 설명에만 있는 영상이 검색의 일부 쇼츠, 홈의 일부 카드, 재생 화면 추천 목록에서 가려지지 않음.
 - 조사 결과(2026-12-22, Firefox, 검색어 `트릭컬`): 카드 35개(쇼츠 17개) 중 글자에 키워드가 없는 카드는 4개(일반 3, 쇼츠 1). 4개 모두 카드 HTML과 `ytInitialData` 카드 데이터에도 키워드가 없음. 영상 페이지(`/watch?v=ID`) 응답의 `shortDescription`에는 4개 모두 `#트릭컬`이 있음. 선택자 문제가 아니라 카드에 정보가 없음. 홈·추천 카드에 설명이 없는 것은 기존 조사와 같음([유튜브 DOM 조사](dom-research.md) 참고).
@@ -41,7 +41,7 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진�
 - 단계 (F1~F4는 각각 끝나면 멈추고 사용자 승인을 받음)
     - F0. 확장 컨텍스트 확인 (완료, 2026-12-23): 임시 확장의 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 5/5 성공. 일반 `fetch`로 충분함.
     - F1. Figma 시안 (완료·사용자 확정, 2026-12-23): `설정/실험실` 페이지, Slider 컴포넌트, `icon/science`. 9단계 항목까지 포함함. 명세는 [디자인](design.md) 실험실 절 참고.
-    - F2. 조회·판정 로직 (구현·검증 완료, 2026-12-23. 커밋 전, 사용자 승인 대기. 결과와 한계는 [검증 현황](verification.md) F2 절 참고)
+    - F2. 조회·판정 로직 (완료·사용자 승인됨, 2026-12-23, 커밋 fa9518e. 결과와 한계는 [검증 현황](verification.md) F2 절 참고)
         - `utils/playerApi.ts`(신규): `utils/oembed.ts` 구조를 따름(ky, 영상 ID별 캐시, `unknown` 응답 검증). `fetchVideoDetails(videoId)`는 `{ description, hashtags, channel, publishedAt } | null`을 반환하고 거부되지 않음. `readVideoDetails(videoId)`는 캐시를 동기로 읽어(실패·중지는 `null`, 아직 모르면 `undefined`), 다시 스캔할 때 가림이 풀렸다 걸리지 않게 함.
         - 요청 규칙: `credentials: "omit"`, 동시 요청 12개 제한, 재시도 없음. 5회 연속 실패하면 5분 동안 요청을 멈추고, 그동안 건너뛴 ID는 캐시하지 않음. `clientVersion`은 상수로 둠(약 3년 전 버전 `2.20240101.00.00`도 동작함). `hl`은 보내지 않음.
         - 응답 해석: `videoDetails` 없이 `status: "ERROR"`만 오면 볼 수 없는 영상으로 보고 `null`로 캐시하되 실패로 세지 않음. 그 밖의 비정상 응답과 모든 예외는 실패로 처리하고 `null`로 캐시함.
@@ -53,11 +53,12 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 진�
         - `entrypoints/content.ts`: `judgeCard`는 조회한 값이 있으면 합쳐서 바로 확정하고, 없으면 카드 글자로 임시 판정한 뒤 `needsDetails`일 때만 조회함. 응답이 오면 카드가 페이지에 있을 때만 `processCard`를 다시 실행해 카드의 영상 ID, 토글, 키워드를 새로 읽음. 조회에 실패하거나 토글이 꺼져 있으면 `judgeByCard`(기존 oEmbed 흐름)를 씀. 누적 기록(`reportHidden`)은 확정된 가림만 함.
         - 기존 버그 수정(사용자 결정): `onFinishHydration`이 설정이 바뀔 때마다 호출되어 `start()`가 다시 실행되고 구독과 감시자가 쌓이던 문제. 첫 호출 때 해제함.
         - 테스트: `utils/match.test.ts`, `utils/playerApi.test.ts`, `utils/logger.test.ts`, `e2e/fixtures.ts`의 player 응답 헬퍼(`routeYoutube`의 `players` 인자), `e2e/content.spec.ts`(설명에만 키워드가 있는 추천·쇼츠 카드가 가려짐, 응답이 실패해도 제목 판정 유지, 기간 7일에서 오래된 쇼츠는 안 가려짐).
-    - F3. 실험실 화면
-        - `components/Slider.tsx`(신규): 네이티브 `input[type=range]`, 단계 라벨, `aria-valuetext`.
-        - `entrypoints/options/pages/ExperimentalPage.tsx`: `DisplayPage.tsx`의 행 구조와 `Toggle`을 재사용함. 비공식 API 토글과 로그 슬라이더만 구현하고, Data API 행은 9단계에서 구현함.
-        - 탭 아이콘: `assets/icons/science.svg` 추가, `components/Icon.tsx`와 `entrypoints/options/Drawer.tsx`에 연결해 임시 글자 "실"을 바꿈.
-        - 테스트: 토글을 끄면 요청이 0건이고 안 가려짐, 토글과 슬라이더 값이 새로고침 뒤에도 유지됨.
+    - F3. 실험실 화면 (구현·검증 완료, 2026-12-23. 커밋 전, 사용자 승인 대기. 결과와 한계는 [검증 현황](verification.md) F3 절 참고)
+        - `components/Slider.tsx`(신규): 투명한 네이티브 `input[type=range]`를 맨 위에 깔고 선·눈금·손잡이는 span으로 그림. 입력이 단계 글자까지 덮어 글자를 눌러도 값이 바뀜(사용자 결정). `aria-valuetext`는 단계 이름임.
+        - `entrypoints/options/pages/ExperimentalPage.tsx`: `DisplayPage.tsx`의 행 구조와 `Toggle`을 재사용해 비공식 API 토글과 로그 슬라이더를 구현함. Data API 행은 9단계에서 구현함. 창이 좁아 설명 폭이 240px보다 작아지면 슬라이더가 설명 아래로 내려감.
+        - `entrypoints/options/pages/DisplayPage.tsx`: 행의 제목과 설명 간격을 실험실과 같은 4px로 맞춤(사용자 결정).
+        - 탭 아이콘: `assets/icons/science.svg`(Figma 46:340)를 추가하고 `components/Icon.tsx`와 `entrypoints/options/Drawer.tsx`에 연결해 임시 글자 "실"을 바꿈.
+        - 테스트: `e2e/options.spec.ts`(토글과 슬라이더 값 유지, 키보드·글자·눈금 조작, 눈금과 손잡이 위치, 좁은 창), `e2e/content.spec.ts`(토글을 끄면 요청 0건, 다시 켜면 열린 탭에서 가려짐, 로그 단계별 출력), `e2e/options-icons.spec.ts`(서랍 아이콘 5개).
     - F4. 검증·문서: 정적 검사, 단위, E2E에 더해 실제 유튜브(Firefox)에서 검색어 `트릭컬`로 설명에만 키워드가 있는 카드가 가려지는지 확인함. Firefox MCP의 `install_extension`으로 `.output/firefox-mv3`를 설치하면 에이전트가 직접 확인할 수 있음. 로그인 상태와 구독 화면은 사용자가 확인함.
 
 9. 실험실 (YouTube Data API, 선택 기능. F와 겹치지만 사용자 결정으로 원래대로 진행): 설정 페이지 `실험실` 탭에 `YouTube Data API 사용` 토글(기본 끔)과 API 키 입력란. 비공식 API 토글과 독립이며, 둘 다 켜져 있으면 비공식 API → Data API → 카드 글자 순서로 씀. 키 입력란은 항상 보이고, 토글이 꺼지면 비활성이며, 자동 저장함. background.ts가 googleapis.com의 videos.list(part=snippet,liveStreamingDetails)를 최대 50개씩 배치 호출, channels.list(forHandle)로 화이트리스트 핸들을 채널 ID로 변환·캐시. 설명·태그는 키워드 검사에, 업로드·라이브 시각은 기간 판정에 카드 텍스트보다 우선. 응답 캐시는 storage.local(영상 ID별 7일, 최대 2000개, 구현 전 용량 재검토). 실패·한도 초과 시 카드 글자로 판정함. Figma 시안은 F1에서 확정됨([디자인](design.md) 실험실 절). 구현 전 확인 사항은 [Data API 사전 확인](api-notes.md) 참고.

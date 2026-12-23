@@ -31,12 +31,10 @@ test("옵션 페이지의 아이콘에 mask-image가 적용됨", async ({
         .info()
         .attach("options", { path: screenshotPath, contentType: "image/png" });
 
-    // 서랍의 "실" 임시 글자 span은 mask-image가 없으므로 제외
-    const masked = icons.filter(
-        (icon) => icon.maskImage !== "none" && icon.maskImage !== "",
-    );
-    expect(masked.length).toBeGreaterThanOrEqual(4);
-    for (const icon of masked) {
+    // 메뉴 버튼 아이콘 1개와 서랍 탭 아이콘 4개
+    expect(icons).toHaveLength(5);
+    for (const icon of icons) {
+        expect(icon.maskImage).toMatch(/^url\(/);
         expect(icon.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
         expect(icon.backgroundColor).not.toBe("transparent");
     }

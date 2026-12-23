@@ -5,13 +5,13 @@ import { Icon, type IconName } from "@/components/Icon";
 interface DrawerTab {
     path: string;
     label: string;
-    icon?: IconName;
+    icon: IconName;
 }
 
 const tabs: DrawerTab[] = [
     { path: "/blocklist", label: "차단 목록", icon: "list" },
     { path: "/display", label: "표시 설정", icon: "visibility" },
-    { path: "/experimental", label: "실험실" },
+    { path: "/experimental", label: "실험실", icon: "science" },
     { path: "/about", label: "정보", icon: "info" },
 ];
 
@@ -48,16 +48,7 @@ export function Drawer({ collapsed, onToggle }: DrawerProps) {
                                 `${collapsed ? "flex items-center p-3.5" : "flex items-center gap-3 px-5 py-3.5 text-label"} ${isActive ? "bg-fg text-bg" : "text-fg"}`
                             }
                         >
-                            {tab.icon ? (
-                                <Icon name={tab.icon} />
-                            ) : (
-                                <span
-                                    aria-hidden="true"
-                                    className="flex size-5 shrink-0 items-center justify-center text-label"
-                                >
-                                    실
-                                </span>
-                            )}
+                            <Icon name={tab.icon} />
                             <span className={collapsed ? "sr-only" : undefined}>
                                 {tab.label}
                             </span>

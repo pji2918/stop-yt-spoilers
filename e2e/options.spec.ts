@@ -34,6 +34,19 @@ async function openLckSettings(
     return page;
 }
 
+/**
+ * 옵션 페이지에서 실험실 탭을 눌러 실험실 화면을 엽니다.
+ * @returns 옵션 페이지입니다.
+ */
+async function openExperimental(
+    context: BrowserContext,
+    extensionId: string,
+): Promise<Page> {
+    const page = await openOptions(context, extensionId);
+    await page.getByRole("link", { name: "실험실", exact: true }).click();
+    return page;
+}
+
 /** 펼쳐진 키워드에 채널 핸들을 입력해 추가합니다. */
 async function addChannel(page: Page, handle: string): Promise<void> {
     await page
@@ -65,6 +78,23 @@ async function knobSpacing(toggle: Locator): Promise<{
         top: knob.y - (track.y + 1),
         bottom: track.y + track.height - 1 - (knob.y + knob.height),
     };
+}
+
+/**
+ * 슬라이더 입력 뒤에 오는 그림 요소의 중심을 슬라이더 왼쪽 가장자리 기준으로 잽니다.
+ * 입력 뒤의 span은 차례로 레일, 채워진 부분, 단계마다 하나씩의 눈금, 마지막으로 손잡이입니다.
+ * @returns 그림 요소 중심의 x 좌표(px)입니다.
+ */
+async function spanCenter(slider: Locator, position: string): Promise<number> {
+    const input = await slider.boundingBox();
+    const span = await slider
+        .locator(`xpath=following-sibling::span[${position}]`)
+        .boundingBox();
+    if (input === null || span === null) {
+        throw new Error("슬라이더 또는 그림 요소의 위치를 읽지 못했습니다.");
+    }
+
+    return span.x + span.width / 2 - input.x;
 }
 
 test("키워드를 추가하면 목록과 기본 요약이 보임", async ({
@@ -328,6 +358,99 @@ test("Toggle 노브는 꺼짐에서는 왼쪽 2px, 켜짐에서는 오른쪽 2px
     expect(on.right).toBeCloseTo(2, 1);
     expect(on.top).toBeCloseTo(3, 1);
     expect(on.bottom).toBeCloseTo(3, 1);
+});
+
+test("비공식 API 사용은 기본으로 켜져 있고, 끄면 다시 불러와도 꺼져 있음", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+    const apiSwitch = page.getByRole("switch", { name: "비공식 API 사용" });
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "true");
+
+    await apiSwitch.click();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+
+    await page.reload();
+    await expect(apiSwitch).toHaveAttribute("aria-checked", "false");
+});
+
+test("콘솔 로그 단계는 키보드와 글자 클릭으로 바꿀 수 있고 다시 불러와도 유지됨", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+    const slider = page.getByRole("slider", { name: "콘솔 로그" });
+    await expect(slider).toHaveAttribute("aria-valuetext", "꺼짐");
+
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveAttribute("aria-valuetext", "오류");
+
+    const debugLabel = page.getByText("디버그", { exact: true });
+    const box = await debugLabel.boundingBox();
+    if (box === null) {
+        throw new Error("디버그 글자의 위치를 읽지 못했습니다.");
+    }
+    // 상자 끝 가장자리를 눌러 끝부분에 누르지 못하는 구간이 없는지 확인
+    await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+    await expect(slider).toHaveAttribute("aria-valuetext", "디버그");
+
+    await page.reload();
+    await expect(
+        page.getByRole("slider", { name: "콘솔 로그" }),
+    ).toHaveAttribute("aria-valuetext", "디버그");
+});
+
+test("콘솔 로그 슬라이더의 눈금을 누르면 손잡이가 그 눈금의 중심으로 이동함", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+    const slider = page.getByRole("slider", { name: "콘솔 로그" });
+    const box = await slider.boundingBox();
+    if (box === null) {
+        throw new Error("콘솔 로그 슬라이더의 위치를 읽지 못했습니다.");
+    }
+
+    // 가장 오른쪽 눈금부터 누르면 매번 값이 바뀜
+    // 눈금은 입력 뒤 span 중 3번째부터 차례로 있음
+    const ticks: [string, number, string][] = [
+        ["디버그", 260, "6"],
+        ["정보", 180, "5"],
+        ["오류", 100, "4"],
+        ["꺼짐", 20, "3"],
+    ];
+    for (const [label, x, tick] of ticks) {
+        await page.mouse.click(box.x + x, box.y + 12);
+        await expect(slider).toHaveAttribute("aria-valuetext", label);
+        expect(await spanCenter(slider, tick)).toBeCloseTo(x, 1);
+        expect(await spanCenter(slider, "last()")).toBeCloseTo(x, 1);
+    }
+});
+
+test("창이 좁으면 콘솔 로그 슬라이더가 설명 아래로 내려가 설명이 좁아지지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    const page = await openExperimental(context, extensionId);
+    await page.setViewportSize({ width: 760, height: 600 });
+
+    const descriptionBox = await page
+        .getByText("브라우저 콘솔에 동작 로그를 남깁니다.")
+        .boundingBox();
+    const sliderBox = await page
+        .getByRole("slider", { name: "콘솔 로그" })
+        .boundingBox();
+    if (descriptionBox === null || sliderBox === null) {
+        throw new Error(
+            "콘솔 로그 설명 또는 슬라이더의 위치를 읽지 못했습니다.",
+        );
+    }
+
+    expect(descriptionBox.width).toBeGreaterThanOrEqual(240);
+    expect(sliderBox.y).toBeGreaterThanOrEqual(
+        descriptionBox.y + descriptionBox.height,
+    );
 });
 
 test("정보 페이지는 빌드된 버전과 저장소 링크를 보여 줌", async ({
