@@ -409,6 +409,32 @@ async function submitKey(page: Page, key: string): Promise<void> {
     await keyInput.blur();
 }
 
+/**
+ * role="alert" 요소가 페이지에 새로 추가될 때마다 셉니다. 이미 있던 요소는 세지 않습니다.
+ * @returns 지금까지 센 횟수를 읽는 함수입니다.
+ */
+async function startCountingAlerts(page: Page): Promise<() => Promise<number>> {
+    const handle = await page.evaluateHandle(() => {
+        const state = { count: 0 };
+        const observer = new MutationObserver((records) => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (
+                        node instanceof Element &&
+                        (node.matches('[role="alert"]') ||
+                            node.querySelector('[role="alert"]') !== null)
+                    ) {
+                        state.count += 1;
+                    }
+                }
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        return state;
+    });
+    return () => handle.evaluate((state) => state.count);
+}
+
 test("YouTube Data API 사용은 기본으로 꺼져 있고, 켜야 키 입력란이 활성화되며 다시 불러와도 유지됨", async ({
     context,
     extensionId,
@@ -519,6 +545,50 @@ test("사용 여부를 끄면 오류 문구가 사라짐", async ({
     await expect(page.getByText(QUOTA_MESSAGE)).toBeHidden();
 });
 
+test("잘못된 키의 오류가 보이는 상태에서 올바른 키로 바꾸면 이전 오류가 다시 깜빡이지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    const requests = await routeDataApi(context, {}, RIGHT_KEY);
+    const page = await openDataApi(context, extensionId);
+    await submitKey(page, WRONG_KEY);
+    await expect(page.getByText(INVALID_KEY_MESSAGE)).toBeVisible();
+
+    const countAlerts = await startCountingAlerts(page);
+    // blur하지 않고 입력을 멈춰 1초 뒤 저장되게 함
+    await page.getByLabel("API 키", { exact: true }).fill(RIGHT_KEY);
+    await expect.poll(() => requests.length).toBe(2);
+    // 늦게 깜빡이는 오류가 있으면 이 시간 안에 나타남
+    await page.waitForTimeout(500);
+    expect(await countAlerts()).toBe(0);
+    await expect(page.getByText(INVALID_KEY_MESSAGE)).toBeHidden();
+});
+
+test("한도 초과로 멈춘 뒤 껐다 켰을 때 키가 정상이면 이전 오류가 깜빡이지 않음", async ({
+    context,
+    extensionId,
+}) => {
+    await routeDataApi(context, {}, RIGHT_KEY, { reason: "quotaExceeded" });
+    const page = await openDataApi(context, extensionId);
+    const dataApiSwitch = page.getByRole("switch", {
+        name: "YouTube Data API 사용",
+    });
+    await submitKey(page, RIGHT_KEY);
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeVisible();
+
+    await dataApiSwitch.click();
+    await expect(dataApiSwitch).toHaveAttribute("aria-checked", "false");
+
+    const requests = await routeDataApi(context, {}, RIGHT_KEY);
+    const countAlerts = await startCountingAlerts(page);
+    await dataApiSwitch.click();
+    await expect.poll(() => requests.length).toBe(1);
+    // 늦게 깜빡이는 오류가 있으면 이 시간 안에 나타남
+    await page.waitForTimeout(500);
+    expect(await countAlerts()).toBe(0);
+    await expect(page.getByText(QUOTA_MESSAGE)).toBeHidden();
+});
+
 test("API 키 발급 가이드와 한도 안내 링크는 새 탭으로 열림", async ({
     context,
     extensionId,
@@ -528,7 +598,7 @@ test("API 키 발급 가이드와 한도 안내 링크는 새 탭으로 열림",
     const guide = page.getByRole("link", { name: "API 키 발급 가이드 ↗" });
     await expect(guide).toHaveAttribute(
         "href",
-        "https://developers.google.com/youtube/registering_an_application",
+        "https://developers.google.com/youtube/data/guides/authentication#prerequisites",
     );
     await expect(guide).toHaveAttribute("target", "_blank");
 

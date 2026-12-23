@@ -57,6 +57,8 @@ export function DataApiRow() {
     // 저장하면 undefined로 되돌림
     const pendingRef = useRef<string | undefined>(undefined);
     const timerRef = useRef<number | undefined>(undefined);
+    // 저장과 키 확인이 진행 중인 수
+    const [busyCount, setBusyCount] = useState(0);
 
     // 동의를 철회했으면 켜져 있어도 꺼진 것으로 봄
     const enabled = dataApiEnabled && error !== "no-consent";
@@ -77,6 +79,16 @@ export function DataApiRow() {
         };
     }, []);
 
+    /** 작업이 끝날 때까지 진행 중인 수를 늘려 두고, 끝나면 줄입니다. */
+    async function track(task: () => Promise<void>): Promise<void> {
+        setBusyCount((count) => count + 1);
+        try {
+            await task();
+        } finally {
+            setBusyCount((count) => count - 1);
+        }
+    }
+
     /** 저장하지 않은 키가 있으면 지금 저장합니다. 같은 키를 다시 저장하지는 않습니다. */
     function commitPendingKey() {
         const value = pendingRef.current;
@@ -92,7 +104,7 @@ export function DataApiRow() {
         if (trimmed !== savedKey) {
             setSavedKey(trimmed);
             // 저장하는 사이 입력이 더 있었으면 초안을 남김
-            void persistKey(value);
+            void track(() => persistKey(value));
         }
         setDraft((current) => (current === value ? undefined : current));
     }
@@ -114,8 +126,11 @@ export function DataApiRow() {
             return;
         }
 
-        setDataApiEnabled(true);
-        await checkKey();
+        // 켜는 순간부터 확인이 끝날 때까지 이전 오류를 숨김
+        await track(async () => {
+            setDataApiEnabled(true);
+            await checkKey();
+        });
     }
 
     function handleKeyChange(event: ChangeEvent<HTMLInputElement>) {
@@ -129,8 +144,11 @@ export function DataApiRow() {
         );
     }
 
-    // 입력 중이면 오류 문구를 숨김
-    const errorKind = enabled && draft === undefined ? error : null;
+    // 입력 중이거나 저장·확인이 진행 중이거나 저장된 키가 없으면 오류 문구를 숨김
+    const errorKind =
+        enabled && draft === undefined && busyCount === 0 && savedKey !== ""
+            ? error
+            : null;
     const errorMessage =
         errorKind === null ? undefined : ERROR_MESSAGES[errorKind];
 
@@ -146,7 +164,7 @@ export function DataApiRow() {
                         사용합니다.
                     </p>
                     <a
-                        href="https://developers.google.com/youtube/registering_an_application"
+                        href="https://developers.google.com/youtube/data/guides/authentication#prerequisites"
                         target="_blank"
                         rel="noreferrer"
                         className="self-start text-hyperlink text-fg hover:underline"
