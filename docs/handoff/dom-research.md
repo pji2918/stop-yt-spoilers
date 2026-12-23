@@ -41,3 +41,20 @@
 - `<meta name="keywords">`는 4개 중 1개(쇼츠)에 키워드가 없어 설명을 대신하지 못한다.
 - 유튜브 탭 안에서 `/watch?v=ID`를 같은 출처 `fetch`로 읽기는 4/4 성공(상태 200)했다. 응답은 압축 해제 기준 영상당 약 1.3~1.8MB다. `credentials: "omit"`으로 부른 시도는 NetworkError로 실패했고, 원인은 확인하지 않았다.
 - 홈·추천 카드에 설명이 없는 것은 위 기존 조사와 같다.
+
+## 2026-12-23 내부 API 조사 (후속 작업 F)
+
+비로그인 Firefox의 유튜브 페이지에서 측정하고, 마지막 항목만 확장 content script에서 확인함.
+
+- 요청: `POST https://www.youtube.com/youtubei/v1/player?prettyPrint=false`. 본문은 `{ context: { client: { clientName: "WEB", clientVersion, hl } }, videoId }`. API 키가 필요 없다.
+- `X-Goog-FieldMask` 헤더로 필요한 필드만 받는다. 쓰는 필드는 `videoDetails.videoId`, `videoDetails.shortDescription`, `playabilityStatus.status`, `microformat.playerMicroformatRenderer`의 `publishDate`, `ownerProfileUrl`, `liveBroadcastDetails`다.
+- 크기: 마스크를 쓰면 전송량이 영상당 약 0.5KB(설명 길이에 따라 다름), 마스크 없이 약 4KB, `/watch` 페이지는 약 136KB다.
+- 정확도: `shortDescription`이 `/watch` 페이지의 값과 12/12 일치했다. `playabilityStatus`는 늘 `UNPLAYABLE`이지만 설명은 정상으로 온다.
+- 연속 요청: 200/200이 상태 200이다. 동시 6개로 80건에 1.8초, 동시 12개로 80건에 1.0초이고, 1건은 중앙값 약 0.13초다.
+- 로그인 쿠키 없이(`credentials: "omit"`) 40/40 성공했다.
+- `clientVersion`이 `2.20240101.00.00`이어도 동작했다.
+- `ownerProfileUrl`은 대부분 `http://www.youtube.com/@핸들`(퍼센트 인코딩)이지만, 핸들이 없는 `/channel/UC…`도 드물게 있다.
+- 진행 중인 라이브는 `liveBroadcastDetails`에 `isLiveNow: true`와 `startTimestamp`만 있고 `endTimestamp`가 없다. 24시간 라이브는 `publishDate`가 몇 년 전일 수 있다.
+- 추가 감지 효과: 키워드 3개로 270개 영상을 보니, 제목에 키워드가 없는 영상 중 설명의 해시태그로 24개, 설명 본문으로 1개, 영상 태그로 6개가 더 걸렸다.
+- 확인하지 못한 것: 로그인 상태, 회원 전용·비공개·예정 영상의 응답.
+- 확장 content script에서 보낸 요청도 Firefox 162와 Chromium 161에서 5/5 성공했고 설명 길이가 모두 맞았다. `credentials`가 `omit`이든 `same-origin`이든 결과가 같다.
