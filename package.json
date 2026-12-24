@@ -2,7 +2,7 @@
     "name": "stop-yt-spoilers",
     "version": "0.1.0",
     "private": true,
-    "description": "Stops YT thunbnail spoiler.",
+    "description": "Stops YT thumbnail spoiler.",
     "type": "module",
     "license": "MIT",
     "scripts": {
