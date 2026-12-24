@@ -1,12 +1,68 @@
 {
-    "skills": {
-        "wxt-docs": {
-            "commit": "3c03be05454de141c661b195012fc03581b07104",
-            "computedHash": "b36de07aa24bf426455f56d3f51758dfd7b9f7da9c1d135073cac1cad0bd6b54",
-            "skillPath": "packages/wxt/skills/wxt-docs/SKILL.md",
-            "source": "wxt-dev/wxt",
-            "sourceType": "github"
-        }
+  "skills": {
+    "a11y-debugging": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "33fb461ea10c82386a187c6ee18baf99dd09b0edf2df4a91adf3649df2b27458",
+      "skillPath": "skills/a11y-debugging/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
     },
-    "version": 2
+    "chrome-devtools": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "caf3cf4df49d43bf4887e6b86f0252fc7ef48c7a0fd18dae793aef564f3f8a0e",
+      "skillPath": "skills/chrome-devtools/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "chrome-devtools-cli": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "a94667a81f62e5be7c9c7caabbf7dc9f6425f504f0b2aed62912631b8da3bd27",
+      "skillPath": "skills/chrome-devtools-cli/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "cookie-debugging": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "764da47233e1ec9cdfa3152560b916d44a984be5d7a198aca18407e581b02c2e",
+      "skillPath": "skills/cookie-debugging/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "debug-optimize-lcp": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "850ce45e222bbb43d6be48c1eb65c494681047b2dcb19c119a9d6d50ab311c55",
+      "skillPath": "skills/debug-optimize-lcp/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "inspect-in-devtools": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "8d3773c7fc777617f6b1205540944226e376f36d9c9f15dbacd506f7f633b291",
+      "skillPath": "skills/inspect-in-devtools/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "memory-leak-debugging": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "9de492427bd28a4fe20ef559a3758073ab92726e82d5226541497a1f95f3e707",
+      "skillPath": "skills/memory-leak-debugging/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "troubleshooting": {
+      "commit": "84b2899cebf8799f2d267a56995d4b8c84f0d84f",
+      "computedHash": "51aa7e74d189b7d428760156cec73822f2c31497225a67a6e3db1c8a8717f89d",
+      "skillPath": "skills/troubleshooting/SKILL.md",
+      "source": "ChromeDevTools/chrome-devtools-mcp",
+      "sourceType": "github"
+    },
+    "wxt-docs": {
+      "commit": "3c03be05454de141c661b195012fc03581b07104",
+      "computedHash": "b36de07aa24bf426455f56d3f51758dfd7b9f7da9c1d135073cac1cad0bd6b54",
+      "skillPath": "packages/wxt/skills/wxt-docs/SKILL.md",
+      "source": "wxt-dev/wxt",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
 }
