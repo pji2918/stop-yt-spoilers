@@ -9,13 +9,12 @@ export default defineConfig({
         minimum_chrome_version: "152",
         permissions: ["storage"],
         homepage_url: "https://github.com/pji2918/stop-yt-spoilers",
-        default_locale: "ko",
         short_name: "stp-yt-spoil",
         browser_specific_settings: {
             gecko: {
                 id: "son77391@gmail.com",
                 // 데이터 전송 동의 창(permissions.request의 data_collection)을 쓰는 첫 데스크톱 버전
-                strict_min_version: "140.0",
+                strict_min_version: "142",
                 data_collection_permissions: {
                     required: ["none"],
                     // Data API를 켜면 화면에 나온 영상의 ID를 Google에 보냄
