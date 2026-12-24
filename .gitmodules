@@ -1,0 +1,3 @@
+[submodule ".agents/plugins/mcp-server-guide"]
+	path = .agents/plugins/mcp-server-guide
+	url = https://github.com/figma/mcp-server-guide.git
