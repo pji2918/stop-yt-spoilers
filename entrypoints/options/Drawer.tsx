@@ -25,37 +25,34 @@ export function Drawer({ collapsed, onToggle }: DrawerProps) {
     return (
         <nav
             aria-label="설정 메뉴"
-            className={`h-full shrink-0 border-r border-line ${collapsed ? "w-16" : "w-70"}`}
+            className={`flex flex-col h-full justify-start items-stretch shrink-0 border-r border-line ${collapsed ? "w-16" : "w-70"}`}
         >
             <button
                 type="button"
                 onClick={onToggle}
                 aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"}
                 aria-expanded={!collapsed}
-                className={`w-full flex items-center ${collapsed ? "px-5.5 py-5" : "gap-3 p-5"}`}
+                className={`w-full flex items-center h-16 ${collapsed ? "justify-center p-5" : "gap-3 p-5"}`}
             >
                 <Icon name="menu" />
                 {!collapsed && (
                     <span className="text-heading">Stop YT Spoilers</span>
                 )}
             </button>
-            <ul>
-                {tabs.map((tab) => (
-                    <li key={tab.path}>
-                        <NavLink
-                            to={tab.path}
-                            className={({ isActive }) =>
-                                `${collapsed ? "flex items-center p-3.5" : "flex items-center gap-3 px-5 py-3.5 text-label"} ${isActive ? "bg-fg text-bg" : "text-fg"}`
-                            }
-                        >
-                            <Icon name={tab.icon} />
-                            <span className={collapsed ? "sr-only" : undefined}>
-                                {tab.label}
-                            </span>
-                        </NavLink>
-                    </li>
-                ))}
-            </ul>
+            {tabs.map((tab) => (
+                <NavLink
+                    key={tab.path}
+                    to={tab.path}
+                    className={({ isActive }) =>
+                        `h-12 ${collapsed ? "flex justify-center items-center" : "flex items-center gap-3 px-5 py-3.5 text-label"} ${isActive ? "bg-fg text-bg" : "text-fg"}`
+                    }
+                >
+                    <Icon name={tab.icon} />
+                    <span className={collapsed ? "sr-only" : undefined}>
+                        {tab.label}
+                    </span>
+                </NavLink>
+            ))}
         </nav>
     );
 }
