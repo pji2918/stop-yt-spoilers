@@ -1,5 +1,19 @@
 # 검증 현황
 
+## 10단계 검증 (2026-12-24)
+
+**자동 검사**
+
+- compile, build, build:firefox 통과.
+- 단위 테스트 211/211 통과 (`utils/sync.test.ts` 16개 포함).
+- E2E(Chromium) 54/54 통과 (템플릿 `e2e/example.spec.ts` 제외, `e2e/sync.spec.ts` 2개 포함).
+- 참고: 프로젝트 소스 `eslint` 0건(`.agents/plugins/mcp-server-guide/` 기존 9건만 존재). 신규 3개 파일(`utils/sync.ts`, `utils/sync.test.ts`, `e2e/sync.spec.ts`)의 `prettier --write` 서식 정리 완료(10단계 완료·사용자 승인됨, 2026-12-24).
+
+**미확인**
+
+- 실제 두 기기(Firefox/Chrome 계정 동기화) 간 원격 동기화 동작.
+- 실제 `storage.sync` 용량 초과(8KB/100KB/512개) 상황 (단위 테스트 모킹으로만 확인).
+
 ## 9단계 검증 (2026-12-23)
 
 **자동 검사 (9c의 수정까지 마친 뒤)**

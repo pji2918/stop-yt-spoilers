@@ -1,8 +1,12 @@
-# HANDOFF (2026-12-23)
+# HANDOFF (2026-12-24)
 
 ## 현재 상태
 
-- 1~8단계는 완료됐다. 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했다. 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지)도 F0~F4가 모두 끝났다(2026-12-23). 9단계(실험실 Data API)도 9a~9c가 모두 끝났다(2026-12-23). 다음은 10단계(동기화)다.
+- 1~9단계와 후속 작업 F는 완료됐고, 10단계(동기화)는 완료·사용자 승인됐다(2026-12-24). 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했고 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지, F0~F4)와 9단계(실험실 Data API, 9a~9c)는 2026-12-23에 모두 끝났다. 다음은 11단계(마무리)다.
+- 10단계(동기화) 완료·사용자 승인됨(2026-12-24). 결정·구현 내용은 [구현 계획](docs/handoff/plan.md) 10단계, 검증 결과는 [검증 현황](docs/handoff/verification.md) 10단계 절에 있다.
+    - 구현물: `utils/sync.ts`, `utils/sync.test.ts`, `e2e/sync.spec.ts`를 새로 만들고 `entrypoints/background.ts`를 고쳤다. `storage.sync`에 `sync:prefs`와 키워드별 `kw:<id>`를 저장하고, `storage.local`의 `syncInitialized` 플래그로 기기별 최초 동기화를 구분한다.
+    - 결정: `keywords`·`revealOnHover`·`unofficialApiEnabled`만 동기화하고, `enabled`·`logLevel`·`dataApiEnabled`·`dataApiKey`·`dataApiStatus`·`stats`는 제외한다. 최초 동기화 시 양쪽 키워드가 있으면 병합(중복 키워드와 단일 설정은 원격 우선)하며, 용량 초과 등 오류 시 background 콘솔에 `console.error`를 남기고 `storage.local`을 유지한다.
+    - 자동 검사: `compile`, `build`, `build:firefox`, 단위 테스트 211/211(`utils/sync.test.ts` 16개 포함), E2E(Chromium) 54/54(`e2e/example.spec.ts` 제외, `e2e/sync.spec.ts` 2개 포함) 통과. 신규 3개 파일의 `prettier --write` 서식 정리도 완료했다.
 - 후속 작업 F 완료(2026-12-23). 결정과 단계별 계획은 [구현 계획](docs/handoff/plan.md) 후속 작업 F에 있다.
     - 방법: 유튜브 내부 API(`POST /youtubei/v1/player`)로 카드에 없는 설명, 게시 시각, 채널 핸들을 읽는다. API 키와 로그인 쿠키가 필요 없다. 측정값은 [유튜브 DOM 조사](docs/handoff/dom-research.md) 2026-12-23 절에 있다.
     - F0 완료: 확장 content script에서 보낸 요청이 Firefox 162와 Chromium 161에서 모두 성공했다. 우회 코드는 필요 없다.
@@ -46,16 +50,16 @@
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~9단계와 F 완료, 다음은 10단계
+- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~10단계·F 완료(10단계 사용자 승인됨), 다음은 11단계
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기, 2026-12-22 추가 조사, 2026-12-23 내부 API 조사 포함
-- [검증 현황](docs/handoff/verification.md) — 9단계 검증 결과, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
+- [검증 현황](docs/handoff/verification.md) — 10단계·9단계 검증 결과, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
 - [Data API 조사 결과](docs/handoff/api-notes.md) — 비용, 오류 응답, Firefox 데이터 전송 동의
 
 ## 다음 단계
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 다음은 10단계(동기화)다. 정할 항목은 [구현 계획](docs/handoff/plan.md) 10단계에 있다.
-- 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.
+- 현재 10단계(동기화)는 완료·사용자 승인됐으며(2026-12-24), 다음은 11단계(마무리)다.
+- 10단계 자동 검증·미확인 항목은 [검증 현황](docs/handoff/verification.md) 10단계 절, 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.
