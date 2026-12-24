@@ -8,6 +8,9 @@ export default defineConfig({
         // RegExp.escape와 리스너가 반환한 Promise를 응답으로 쓰는 기능(Chrome 148+, 단계적 배포라 152로 설정)을 지원하는 최소 버전
         minimum_chrome_version: "152",
         permissions: ["storage"],
+        homepage_url: "https://github.com/pji2918/stop-yt-spoilers",
+        default_locale: "ko",
+        short_name: "stp-yt-spoil",
         browser_specific_settings: {
             gecko: {
                 id: "son77391@gmail.com",
