@@ -54,9 +54,7 @@ export function ExperimentalPage() {
                     <div className="flex min-w-60 flex-1 flex-col gap-1">
                         <p className="text-label">콘솔 로그</p>
                         <p className="text-caption text-muted">
-                            브라우저 콘솔에 동작 로그를 남깁니다. 오류는
-                            불러오기 실패만, 정보는 설명 때문에 가린 영상까지,
-                            디버그는 모든 불러오기까지 기록합니다.
+                            브라우저 콘솔에 동작 로그를 남깁니다.
                         </p>
                     </div>
                     <Slider
