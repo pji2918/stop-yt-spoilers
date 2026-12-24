@@ -14,7 +14,7 @@ export default defineConfig({
             gecko: {
                 id: "son77391@gmail.com",
                 // 데이터 전송 동의 창(permissions.request의 data_collection)을 쓰는 첫 데스크톱 버전
-                strict_min_version: "142",
+                strict_min_version: "142.0",
                 data_collection_permissions: {
                     required: ["none"],
                     // Data API를 켜면 화면에 나온 영상의 ID를 Google에 보냄
