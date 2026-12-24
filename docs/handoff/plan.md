@@ -1,6 +1,6 @@
 # 구현 계획
 
-현재 진행 단계: 10단계(동기화) 완료·사용자 승인됨(2026-12-24), 다음은 11단계(마무리). 4~7단계의 밀린 브라우저 검증은 8단계와 함께 2026-12-22에 했다.
+현재 진행 단계: 1~11단계와 후속 작업 F 모두 완료(2026-12-24). 4~7단계의 밀린 브라우저 검증은 8단계와 함께 2026-12-22에 했다.
 
 각 단계가 끝나면 멈추고 사용자 승인을 받는다.
 
@@ -22,7 +22,7 @@
     - 검증: 자동 검사(fmt:check, lint, compile, build, build:firefox, 단위 58/58, E2E Chromium 29/29) 통과. 브라우저 확인은 2026-12-22 일괄 진행했고, 사용자 재확인에서 실패로 적힌 것은 해시태그 감지뿐이다. 세부는 [검증 현황](verification.md) 8단계 절 참고. 옛 기록 "설치 전부터 열린 유튜브 탭은 새로고침 전까지 '아님'"은 틀렸다. Firefox에서 확장 재로드 후 새로고침 없이도 숫자가 뜬다(Chromium은 확인 안 함).
     - 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제한다.
 
-## 후속 작업 F와 9단계 (완료), 10단계 (완료·사용자 승인됨), 11단계 (미완료)
+## 후속 작업 F와 9~11단계 (완료)
 
 F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 완료, 2026-12-23)
 
@@ -85,12 +85,12 @@ F. 해시태그·설명 감지 (후속 작업, 8단계 검증에서 발견. 완�
         - `utils/useDataApiError.ts`(신규): 멈춤 상태를 읽어 화면에 오류를 표시함.
         - `components/TextInput.tsx`(비활성 모양), `assets/theme.css`(`text-hyperlink` 토큰), `wxt.config.ts`(최소 버전과 `data_collection_permissions`).
     - 9c. 검증·문서 (완료): 사용자가 실제 API 키와 실제 브라우저로 확인함. 확인 중 찾은 오류 깜빡임을 고침. 결과는 [검증 현황](verification.md) 9단계 절 참고.
-10. 동기화 (완료·사용자 승인됨, 2026-12-24)
+10. 동기화 (완료·사용자 승인됨, 2026-12-24, 커밋 `2d8f35f` "feat: add settings sync")
     - 결정(사용자, 2026-12-24): 동기화 대상은 `keywords`, `revealOnHover`, `unofficialApiEnabled`. 기기별 제외 항목은 `enabled`, `dataApiEnabled`, `logLevel`, `dataApiKey`, `dataApiStatus`, `stats`. 최초 동기화 시 양쪽에 키워드가 있으면 병합(중복 키워드와 단일 설정은 원격 우선), 용량 초과 등 오류 시 background 콘솔에 `console.error` 기록 후 `storage.local` 유지.
     - `utils/sync.ts`(신규): `storage.sync` 저장 구조(`sync:prefs` 메타데이터 + 키워드 1개당 `kw:<id>` 1개)와 `storage.local` 기기별 초기화 플래그(`syncInitialized: boolean`)를 정의하고, 파싱·직렬화·순서 복원·최초 병합·diff 계산 순수 함수 및 `initSync`, `pushLocalToSync`, `pullSyncToLocal`을 구현함. 모든 `browser.storage.sync` 접근 오류는 `try/catch`로 잡아 `console.error("Failed to sync settings", error)`를 기록하고 `storage.local`은 건드리지 않고 반환함.
     - `entrypoints/background.ts`: 동기화 전용 `syncQueue`와 `enqueueSync`를 추가하고, `browser.storage.onChanged` 리스너를 동기 등록해 `local`의 `settings` 변경 시 `pushLocalToSync`, `sync`의 `sync:prefs`/`kw:*` 변경 시 `pullSyncToLocal`을 직렬화해 실행하며, 시작 시 `enqueueSync(initSync)`를 호출함.
     - 테스트: `utils/sync.test.ts`(신규, 순수 함수 단위 테스트 및 인메모리 저장소 목 비동기 시나리오 6종), `e2e/sync.spec.ts`(신규, UI 조작 ↔ `chrome.storage.sync` ↔ `chrome.storage.local` 반영 및 로컬 전용 설정 제외·유지 검증 2건).
-11. 마무리: HANDOFF 갱신, 안 쓰는 템플릿 파일(assets/react.svg, public/wxt.svg, App.css, e2e/example.spec.ts) 삭제 요청.
+11. 마무리 (완료, 2026-12-24): 미사용 템플릿 파일 4개(`assets/react.svg`, `public/wxt.svg`, `entrypoints/popup/App.css`, `e2e/example.spec.ts`) 삭제 완료(사용자 직접 삭제), 최종 자동 검사(`tsc --noEmit`, `vitest` 211/211, `wxt build`, `wxt build -b firefox`, Chromium E2E 54/54 전건 통과) 및 인수인계 문서(`HANDOFF.md`, `docs/handoff/plan.md`, `docs/handoff/verification.md`) 갱신.
 
 ## 구현 시 참고
 

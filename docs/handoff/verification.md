@@ -1,5 +1,18 @@
 # 검증 현황
 
+## 11단계 마무리 검증 (2026-12-24)
+
+**템플릿 파일 삭제 확인**
+
+- 미사용 템플릿 파일 4개(`assets/react.svg`, `public/wxt.svg`, `entrypoints/popup/App.css`, `e2e/example.spec.ts`)를 사용자가 직접 삭제 완료함.
+
+**최종 자동 검사 (삭제 후)**
+
+- `tsc --noEmit` 통과.
+- `vitest` 211/211 통과.
+- `build` (`wxt build`), `build:firefox` (`wxt build -b firefox`) 통과.
+- E2E(Chromium) 54/54 전건 통과.
+
 ## 10단계 검증 (2026-12-24)
 
 **자동 검사**

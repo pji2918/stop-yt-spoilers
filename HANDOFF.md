@@ -2,8 +2,11 @@
 
 ## 현재 상태
 
-- 1~9단계와 후속 작업 F는 완료됐고, 10단계(동기화)는 완료·사용자 승인됐다(2026-12-24). 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했고 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지, F0~F4)와 9단계(실험실 Data API, 9a~9c)는 2026-12-23에 모두 끝났다. 다음은 11단계(마무리)다.
-- 10단계(동기화) 완료·사용자 승인됨(2026-12-24). 결정·구현 내용은 [구현 계획](docs/handoff/plan.md) 10단계, 검증 결과는 [검증 현황](docs/handoff/verification.md) 10단계 절에 있다.
+- 1~11단계와 후속 작업 F 모두 완료(2026-12-24). 8단계(팝업 4상태)는 사용자가 2026-12-22에 승인했고 4~7단계의 밀린 브라우저 검증도 이때 함께 했다. 이어서 진행한 후속 작업 F(해시태그·설명 감지, F0~F4)와 9단계(실험실 Data API, 9a~9c)는 2026-12-23에, 10단계(동기화)와 11단계(마무리)는 2026-12-24에 끝났다.
+- 11단계(마무리) 완료(2026-12-24). 검증 결과는 [검증 현황](docs/handoff/verification.md) 11단계 마무리 검증 절에 있다.
+    - 미사용 템플릿 파일 4개(`assets/react.svg`, `public/wxt.svg`, `entrypoints/popup/App.css`, `e2e/example.spec.ts`)를 사용자가 직접 삭제했다.
+    - 최종 자동 검사: `tsc --noEmit`, `vitest` 211/211, `wxt build`, `wxt build -b firefox`, Chromium E2E 54/54 전건 통과.
+- 10단계(동기화) 완료·사용자 승인됨(2026-12-24, 커밋 `2d8f35f` "feat: add settings sync"). 결정·구현 내용은 [구현 계획](docs/handoff/plan.md) 10단계, 검증 결과는 [검증 현황](docs/handoff/verification.md) 10단계 절에 있다.
     - 구현물: `utils/sync.ts`, `utils/sync.test.ts`, `e2e/sync.spec.ts`를 새로 만들고 `entrypoints/background.ts`를 고쳤다. `storage.sync`에 `sync:prefs`와 키워드별 `kw:<id>`를 저장하고, `storage.local`의 `syncInitialized` 플래그로 기기별 최초 동기화를 구분한다.
     - 결정: `keywords`·`revealOnHover`·`unofficialApiEnabled`만 동기화하고, `enabled`·`logLevel`·`dataApiEnabled`·`dataApiKey`·`dataApiStatus`·`stats`는 제외한다. 최초 동기화 시 양쪽 키워드가 있으면 병합(중복 키워드와 단일 설정은 원격 우선)하며, 용량 초과 등 오류 시 background 콘솔에 `console.error`를 남기고 `storage.local`을 유지한다.
     - 자동 검사: `compile`, `build`, `build:firefox`, 단위 테스트 211/211(`utils/sync.test.ts` 16개 포함), E2E(Chromium) 54/54(`e2e/example.spec.ts` 제외, `e2e/sync.spec.ts` 2개 포함) 통과. 신규 3개 파일의 `prettier --write` 서식 정리도 완료했다.
@@ -38,7 +41,7 @@
     - UI 정리: ChannelChip 이름(수정) 버튼에 `hover:bg-line/30`을 추가했다(사용자 결정, 배경색만). 좌우 여백은 `px-2`(8px)로 통일하고 충돌하던 `pr-1`/`pr-3`을 뺐다. X 버튼 className의 "undefined" 문자열도 없앴다. 이로써 "ChannelChip 확인 필요" 3건은 해결됐다. Toggle 버튼의 `px-1`을 뺐고, 노브 여백은 좌우 2px, 상하 3px이다(사용자 결정).
     - 자동 검사(2026-12-22, 마지막 코드 수정 후): fmt:check, lint, compile, build, build:firefox 통과. 단위 테스트 58/58, E2E(Chromium) 29/29.
     - 브라우저 검증(2026-12-22, 실제 유튜브, Firefox): 사용자 재확인에서 실패로 적힌 것은 해시태그 감지뿐이다. 나머지는 통과로 승인됐다. 세부는 [검증 현황](docs/handoff/verification.md) 8단계 절 참고. 옛 서술 "설치 전부터 열린 유튜브 탭은 새로고침 전까지 '아님'"은 틀렸다. Firefox에서 확장을 다시 로드한 뒤에는 새로고침 없이도 숫자가 뜬다(Chromium은 확인하지 않았다).
-    - 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제한다.
+    - 미사용 템플릿 파일 `entrypoints/popup/App.css`, `public/wxt.svg`, `assets/react.svg`는 11단계에서 사용자가 직접 삭제했다.
 - 8단계 검증에서 고친 버그(원인은 유튜브 DOM, 2026-12-22 조사, 상세는 [유튜브 DOM 조사](docs/handoff/dom-research.md) 2026-12-22 절):
     - 메타데이터 줄 클래스가 바뀌어 업로드 시점을 못 읽고, 못 읽는 카드가 전부 가려지던 문제. `utils/extract.ts`에 새 클래스와 태그를 추가했다.
     - 일반 영상 링크의 `list=RD`를 믹스로 오인해 누락하던 문제. 이제 재생목록 묶음 썸네일이 있을 때만 믹스로 본다.
@@ -46,20 +49,20 @@
 - 실험실 탭 아이콘은 F1 시안에서 플라스크(Figma `icon/science` 46:340)로 정했다. F3에서 임시 글자 "실"을 이 아이콘으로 바꿨다.
 - 정적 검증(2026-12-21, 7c 구현 후, Toggle flexbox 수정 후 재검증): compile·lint·fmt:check·build 통과, test 54/54 통과. 아이콘 E2E는 7a 때 통과했다.
 - 디자인 확정. Figma: https://www.figma.com/design/nS7jh69ZtEPoIEWSRSdqdl/stop-yt-spoilers (fileKey nS7jh69ZtEPoIEWSRSdqdl, 첫 페이지 `설정/차단목록` = 0:1)
-- E2E는 Playwright로 실행한다. 확장 E2E는 Chromium 영구 컨텍스트로 `.output/chrome-mv3`를 로드한다(`e2e/fixtures.ts`, `e2e/options-icons.spec.ts`). Firefox 확장은 Playwright로 올릴 수 없어 확장 테스트에 쓰지 않는다. 이 환경에서는 Chromium 기동에 샌드박스 해제가 필요했다. 실행 예: `pnpm build` 후 `pnpm exec playwright test e2e/options-icons.spec.ts --project=chromium`. `playwright.config.ts`의 firefox 프로젝트는 주석 처리되어 있어 chromium만 실행된다. 템플릿 `e2e/example.spec.ts`는 사용자가 직접 삭제한다(11단계).
+- E2E는 Playwright로 실행한다. 확장 E2E는 Chromium 영구 컨텍스트로 `.output/chrome-mv3`를 로드한다(`e2e/fixtures.ts`, `e2e/options-icons.spec.ts`). Firefox 확장은 Playwright로 올릴 수 없어 확장 테스트에 쓰지 않는다. 이 환경에서는 Chromium 기동에 샌드박스 해제가 필요했다. 실행 예: `pnpm build` 후 `pnpm exec playwright test e2e/options-icons.spec.ts --project=chromium`. `playwright.config.ts`의 firefox 프로젝트는 주석 처리되어 있어 chromium만 실행된다. 템플릿 `e2e/example.spec.ts`는 11단계에서 사용자가 직접 삭제했다.
 
 ## 문서 구성
 
-- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F. 1~10단계·F 완료(10단계 사용자 승인됨), 다음은 11단계
+- [구현 계획](docs/handoff/plan.md) — 1~11단계와 후속 작업 F 모두 완료(2026-12-24)
 - [기능 요구사항](docs/handoff/requirements.md) — 요구사항, 확정 결정
 - [디자인](docs/handoff/design.md) — 규칙, 토큰, Figma 노드, 화면별 명세
 - [유튜브 DOM 조사](docs/handoff/dom-research.md) — 화면별 선택자·표기, 2026-12-22 추가 조사, 2026-12-23 내부 API 조사 포함
-- [검증 현황](docs/handoff/verification.md) — 10단계·9단계 검증 결과, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
+- [검증 현황](docs/handoff/verification.md) — 11단계·10단계·9단계 검증 결과, F4·F3·F2 검증 결과, 8단계 일괄 브라우저 검증 결과, 해결된 버그, 미확인 목록, 콘솔 스니펫
 - [Data API 조사 결과](docs/handoff/api-notes.md) — 비용, 오류 응답, Firefox 데이터 전송 동의
 
-## 다음 단계
+## 진행 완료
 
 7단계(설정 페이지)는 하위 단계로 나눠 진행했고, 7a~7c가 모두 완료되어 7단계가 종료됐다. 하위 단계마다 사용자 승인을 받았다. 상세는 [구현 계획](docs/handoff/plan.md) 7단계 항목 참고.
 
-- 현재 10단계(동기화)는 완료·사용자 승인됐으며(2026-12-24), 다음은 11단계(마무리)다.
-- 10단계 자동 검증·미확인 항목은 [검증 현황](docs/handoff/verification.md) 10단계 절, 8단계 일괄 브라우저 검증 결과와 미확인 항목은 [검증 현황](docs/handoff/verification.md) 8단계 절 참고.
+- 1~11단계와 후속 작업 F 전체 계획이 모두 완료됐다(2026-12-24).
+- 최종 자동 검사 결과는 [검증 현황](docs/handoff/verification.md) 11단계 마무리 검증 절, 10단계 자동 검증·미확인 항목은 10단계 절, 8단계 일괄 브라우저 검증 결과와 미확인 항목은 8단계 절 참고.
